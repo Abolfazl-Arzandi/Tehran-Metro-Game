@@ -2,7 +2,24 @@
 
 An endless-runner game set on the real Tehran Metro: drive a train along actual metro lines, pass stations in their true order (تجریش → کهریزک and 6 more lines), collect tokens, jump barriers, duck under signs and leap broken tracks. Built as a single self-contained HTML file — no frameworks, no build step.
 
+🗺️ **The same page is also the full Tehran Metro dashboard** (merged with the [Tehran-Metro-Stations](https://github.com/Abolfazl-Arzandi/Tehran-Metro-Stations) project): a live departure board, network stats, an interactive schematic map built from real station coordinates, a searchable station browser with facilities and CSV export, per-line poster cards that can launch the game on that exact line, and a nearest-station finder (geolocation + haversine). A vertical "journey rail" on the side takes you station-to-station through the page — game first, then data.
+
 **🎮 Play online:** [abolfazl-arzandi.github.io/Tehran-Metro-Game](https://abolfazl-arzandi.github.io/Tehran-Metro-Game/)
+
+---
+
+## 🗺️ Dashboard Sections (same page, below the game)
+
+The page is styled after real metro signage — departure boards, station signboards, line-color coding and a journey rail — instead of generic cards:
+
+1. **ایستگاه بازی (Game Station)** — the runner itself, framed as a platform with a live-sign strip.
+2. **آمار شبکه (Network at a Glance)** — animated counters: ۱۵۰ stations, ۷ lines, ۱۶۸ line-stations, ۱۸ transfer hubs, ۱۰۱ mapped stations.
+3. **نقشه خطوط (Schematic Map)** — SVG map projected from real station coordinates (۱۰۱ stations); lines are the true sequences, transfer stations are larger rings, clicking a station shows facilities, address, neighbours and a Google Maps link. Legend chips isolate a single line.
+4. **ایستگاه‌به‌ایستگاه (Station Browser)** — search by Persian/English name, filter by line and facilities (ATM, WC, coffee shop…), expandable detail rows, and CSV export of the filtered list.
+5. **خطوط مترو (The Seven Lines)** — poster cards per line (termini, station count bar, station chips) with **«بازی در این خط»** buttons that start the runner on that exact line.
+6. **نزدیک‌ترین ایستگاه (Nearest Station)** — browser geolocation + haversine over mapped stations (with a Valiasr-Square demo fallback), each result can jump straight into its line's game or onto the map.
+
+Header extras: a scrolling dot-matrix departure ticker and a pseudo-live departures board (next-train countdowns per line), plus a segmented line strip whose segments are sized by each line's station count.
 
 ---
 

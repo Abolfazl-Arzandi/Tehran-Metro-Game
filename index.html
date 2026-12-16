@@ -3,103 +3,349 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>🚇 مترو رانر تهران | Tehran Metro Runner</title>
-<meta name="description" content="بازی رانر قطار مترو تهران — روی خطوط واقعی شهر حرکت کن، از ایستگاه‌ها رد شو، سکه جمع کن و از موانع بپره.">
+<title>🚇 متروی تهران | Tehran Metro — Dashboard & Runner Game</title>
+<meta name="description" content="متروی تهران در یک صفحه: داشبورد اطلاعات خطوط و ایستگاه‌ها، نقشه تعاملی، نزدیک‌ترین ایستگاه — و بازی رانر قطار روی خطوط واقعی.">
 <style>
+  :root{
+    --navy:#001B3A; --ink:#131A26; --paper:#EFE9DA; --tile:#FDFCF6;
+    --muted:#5B6B82; --amber:#FFB000; --red:#D0021B; --line:#22304d;
+  }
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-  body{margin:0;min-height:100vh;background:radial-gradient(1200px 700px at 50% -10%,#16263f,#070d1a 70%);color:#e6edf7;font-family:Tahoma,"Segoe UI",system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;padding:18px 12px 26px}
-  h1{margin:2px 0 2px;font-size:1.5rem}
-  .sub{color:#8fa3bf;font-size:.88rem;margin-bottom:12px;text-align:center}
-  #gameWrap{position:relative;width:min(1060px,97vw);aspect-ratio:16/9;border-radius:16px;overflow:hidden;border:1px solid #2b3f66;box-shadow:0 24px 60px rgba(0,0,0,.55);background:#0b1220}
-  canvas{display:block;width:100%;height:100%}
+  html{scroll-behavior:smooth}
+  body{margin:0;background-color:var(--paper);background-image:radial-gradient(#DAD1B8 1.2px,transparent 1.3px);background-size:22px 22px;color:var(--ink);font-family:Tahoma,"Segoe UI",system-ui,sans-serif}
+
+  /* ---------- departure ticker ---------- */
+  #tickerWrap{background:#050505;color:var(--amber);overflow:hidden;border-bottom:3px solid #000;direction:ltr}
+  #tickerTrack{display:inline-flex;white-space:nowrap;animation:tickmove 42s linear infinite;font-family:Consolas,"Courier New",monospace;font-size:.82rem;letter-spacing:.4px;padding:7px 0}
+  #tickerTrack span{padding:0 10px}
+  @keyframes tickmove{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+
+  /* ---------- signage header ---------- */
+  header.signHead{background:var(--navy);color:#fff;border-bottom:6px solid #000}
+  .headInner{max-width:1180px;margin:0 auto;padding:22px 20px 0}
+  .headRow{display:flex;gap:20px;align-items:center;flex-wrap:wrap}
+  .roundel{width:88px;height:88px;border-radius:50%;border:8px solid var(--red);background:#fff;position:relative;flex:0 0 auto}
+  .roundel .bar{position:absolute;left:-16px;right:-16px;top:50%;transform:translateY(-50%);background:var(--navy);color:#fff;text-align:center;font-weight:800;font-size:15px;padding:5px 0;letter-spacing:1px}
+  .titleBlock h1{margin:0;font-size:2rem;line-height:1.25}
+  .titleBlock .en{letter-spacing:4px;font-size:.78rem;color:#9FC3FF;text-transform:uppercase;font-weight:700}
+  .titleBlock .desc{color:#B9CCE4;font-size:.88rem;margin-top:4px}
+  .depBoard{margin-inline-start:auto;background:#050505;border:2px solid #2B3F66;border-radius:8px;padding:10px 14px;min-width:292px;box-shadow:7px 7px 0 rgba(0,0,0,.45)}
+  .depBoard h3{margin:0 0 7px;color:var(--amber);font-family:Consolas,monospace;font-size:.78rem;letter-spacing:2px;font-weight:400}
+  .depRow{display:flex;gap:8px;align-items:center;font-family:Consolas,monospace;color:var(--amber);font-size:.8rem;padding:2.5px 0;direction:rtl}
+  .depChip{min-width:36px;text-align:center;border-radius:4px;color:#fff;font-weight:700;padding:1px 4px;direction:ltr}
+  .depRow .when{margin-inline-start:auto}
+  #lineStrip{display:flex;height:15px;margin-top:18px}
+  #lineStrip i{display:block;height:100%}
+
+  /* ---------- journey rail ---------- */
+  #journeyRail{position:fixed;inset-inline-start:16px;top:140px;bottom:24px;width:46px;z-index:60;display:none;flex-direction:column;align-items:center;justify-content:space-between}
+  #journeyRail::before{content:"";position:absolute;top:8px;bottom:8px;inset-inline-start:50%;width:5px;margin-inline-start:-2.5px;background:var(--navy);border-radius:3px}
+  #journeyRail button{position:relative;width:40px;height:40px;border-radius:50%;background:#fff;border:3px solid var(--c,var(--navy));color:var(--ink);font-weight:800;font-size:1rem;cursor:pointer;font-family:inherit;transition:transform .18s,background .18s;z-index:1}
+  #journeyRail button.active{background:var(--c,var(--navy));color:#fff;transform:scale(1.22)}
+  @media(min-width:1020px){
+    #journeyRail{display:flex}
+    .pagePad{padding-inline-start:86px}
+  }
+
+  /* ---------- layout / station sections ---------- */
+  main{max-width:1180px;margin:0 auto;padding:30px 20px 8px}
+  section.station{margin-bottom:64px;scroll-margin-top:24px}
+  .stationHead{display:flex;align-items:center;gap:15px;border-bottom:4px solid var(--ink);padding-bottom:13px;margin-bottom:20px}
+  .stNum{width:57px;height:57px;border-radius:50%;background:var(--c,var(--navy));color:#fff;border:3px solid var(--ink);display:flex;align-items:center;justify-content:center;font-size:1.35rem;font-weight:800;flex:0 0 auto;box-shadow:4px 4px 0 var(--ink)}
+  .stHeadTxt h2{margin:0;font-size:1.55rem;line-height:1.3}
+  .stHeadTxt .en{text-transform:uppercase;letter-spacing:3px;font-size:.72rem;color:var(--muted);font-weight:700}
+  .stHead .way{margin-inline-start:auto;color:var(--c,var(--navy));font-weight:800;font-size:.95rem;white-space:nowrap}
+
+  /* ---------- game platform ---------- */
+  .platform{border:3px solid var(--ink);background:#fff;padding:12px;box-shadow:10px 10px 0 var(--ink)}
+  .platSign{background:var(--navy);color:#fff;padding:9px 16px;display:flex;align-items:center;gap:10px;font-weight:700;font-size:.95rem;margin:-12px -12px 12px;border-bottom:3px solid #000}
+  .platSign .dot{width:12px;height:12px;border-radius:50%;background:#37E08B;box-shadow:0 0 0 0 rgba(55,224,139,.6);animation:pulse 1.6s infinite}
+  @keyframes pulse{70%{box-shadow:0 0 0 10px rgba(55,224,139,0)}100%{box-shadow:0 0 0 0 rgba(55,224,139,0)}}
+  #gameWrap{position:relative;width:100%;aspect-ratio:16/9;overflow:hidden;background:#0B1220;border:2.5px solid var(--ink)}
+  #gameWrap canvas{display:block;width:100%;height:100%}
   .overlay{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(3,8,18,.58);backdrop-filter:blur(3px);z-index:5;padding:14px}
   .overlay.hidden{display:none}
-  .panel{background:rgba(10,18,36,.94);border:1px solid #31507e;border-radius:18px;padding:24px 26px;max-width:660px;width:100%;text-align:center;box-shadow:0 18px 50px rgba(0,0,0,.6);max-height:100%;overflow-y:auto}
-  .panel h2{margin:0 0 6px;font-size:1.65rem}
-  .panel p{color:#9db4d4;font-size:.9rem;line-height:1.8;margin:6px 0 14px}
+  .panel{background:#F7F3E7;color:var(--ink);border:3px solid var(--ink);border-radius:10px;padding:24px 26px;max-width:660px;width:100%;text-align:center;box-shadow:8px 8px 0 var(--ink);max-height:100%;overflow-y:auto}
+  .panel h2{margin:0 0 6px;font-size:1.6rem}
+  .panel p{color:#43506A;font-size:.9rem;line-height:1.85;margin:6px 0 14px}
   .lines{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0}
   @media(max-width:560px){.lines{grid-template-columns:1fr}}
-  .lineBtn{background:#101c33;border:1px solid #2b3f66;border-inline-start:8px solid #888;border-radius:12px;padding:10px 12px;cursor:pointer;color:#e6edf7;text-align:right;font-family:inherit}
+  .lineBtn{background:#fff;border:2px solid var(--ink);border-inline-start:8px solid #888;border-radius:8px;padding:10px 12px;cursor:pointer;color:var(--ink);text-align:right;font-family:inherit}
   .lineBtn b{display:block;font-size:1rem}
-  .lineBtn span{color:#8fa3bf;font-size:.8rem}
-  .lineBtn.selected{outline:2px solid #38bdf8;background:#16283f}
-  .gbtn{background:#38bdf8;color:#04263b;border:0;border-radius:12px;padding:12px 30px;font-size:1.05rem;font-weight:800;cursor:pointer;font-family:inherit;margin:4px}
-  .gbtn.secondary{background:#1a2740;color:#e6edf7;border:1px solid #31507e;font-weight:400}
-  .gbtn:hover{filter:brightness(1.12)}
-  .keys{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:14px;font-size:.8rem;color:#8fa3bf}
-  .keys kbd{background:#1a2740;border:1px solid #31507e;border-bottom-width:2px;border-radius:6px;padding:2px 8px;color:#e6edf7;font-family:inherit}
+  .lineBtn span{color:#5B6B82;font-size:.8rem}
+  .lineBtn.selected{outline:3px solid var(--amber);background:#FFF6DE}
+  .gbtn{background:var(--amber);color:var(--ink);border:2.5px solid var(--ink);box-shadow:4px 4px 0 var(--ink);border-radius:8px;padding:11px 26px;font-size:1.02rem;font-weight:800;cursor:pointer;font-family:inherit;margin:4px}
+  .gbtn:active{transform:translate(2px,2px);box-shadow:1px 1px 0 var(--ink)}
+  .gbtn.secondary{background:#fff;font-weight:400}
+  .keys{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:14px;font-size:.8rem;color:#43506A}
+  .keys kbd{background:#fff;border:2px solid var(--ink);border-radius:6px;padding:1px 8px;color:var(--ink);font-family:inherit;box-shadow:2px 2px 0 var(--ink)}
   .statsGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:14px 0}
-  .statsGrid .cell{background:#101c33;border:1px solid #2b3f66;border-radius:12px;padding:12px}
-  .statsGrid .cell b{display:block;font-size:1.3rem;color:#38bdf8}
-  .statsGrid .cell span{color:#8fa3bf;font-size:.78rem}
-  #touchControls{position:absolute;inset-inline:0;bottom:0;display:none;justify-content:space-between;padding:0 14px 14px;z-index:4;pointer-events:none}
-  #touchControls button{pointer-events:auto;width:78px;height:78px;border-radius:50%;background:rgba(10,18,36,.66);border:2px solid rgba(125,190,255,.7);color:#e6edf7;font-size:1.5rem;cursor:pointer;font-family:inherit}
-  #touchControls button:active{background:rgba(56,189,248,.5)}
+  .statsGrid .cell{background:#fff;border:2.5px solid var(--ink);border-radius:8px;padding:12px}
+  .statsGrid .cell b{display:block;font-size:1.3rem}
+  .statsGrid .cell span{color:#5B6B82;font-size:.78rem}
+  #touchControls{position:absolute;inset-inline:0;bottom:0;display:none;justify-content:space-between;padding:0 14px 14px;z-index:4;pointer-events:none;direction:ltr}
+  #touchControls button{pointer-events:auto;width:78px;height:78px;border-radius:50%;background:rgba(10,18,36,.66);border:2px solid rgba(125,190,255,.7);color:#E6EDF7;font-size:1.5rem;cursor:pointer}
   @media(pointer:coarse){#touchControls{display:flex}}
-  .hintbar{margin-top:10px;color:#8fa3bf;font-size:.82rem;text-align:center;line-height:1.9}
-  .hintbar kbd{background:#1a2740;border:1px solid #31507e;border-radius:6px;padding:1px 8px;color:#e6edf7}
+  .hintbar{margin-top:12px;color:var(--muted);font-size:.82rem;text-align:center;line-height:1.9}
+  .hintbar kbd{background:#fff;border:2px solid var(--ink);border-radius:6px;padding:0 8px;color:var(--ink)}
+
+  /* ---------- info tiles ---------- */
+  .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:14px}
+  .tile{background:var(--tile);border:2.5px solid var(--ink);box-shadow:6px 6px 0 var(--ink);padding:18px 14px;text-align:center}
+  .tile b{display:block;font-size:2.1rem;line-height:1.1}
+  .tile .lab{font-weight:700;font-size:.92rem}
+  .tile .en{color:var(--muted);font-size:.68rem;letter-spacing:2px;text-transform:uppercase}
+  .introTxt{font-size:.95rem;line-height:2;color:#26334d;max-width:860px}
+
+  /* ---------- map board ---------- */
+  .mapBoard{background:var(--tile);border:3px solid var(--ink);box-shadow:8px 8px 0 var(--ink);padding:16px}
+  .mapBoard svg{width:100%;height:auto;display:block}
+  .mline{fill:none;stroke-width:7;stroke-linejoin:round;stroke-linecap:round;transition:opacity .3s}
+  .gdim{opacity:.1}
+  .mst{fill:#fff;stroke:var(--ink);stroke-width:2;cursor:pointer}
+  .mst.sel{fill:var(--amber)}
+  .mstHit{fill:transparent;cursor:pointer}
+  .selPulse{fill:none;stroke:var(--red);stroke-width:3;animation:selp 1.2s ease-out infinite;transform-box:fill-box;transform-origin:center}
+  @keyframes selp{0%{transform:scale(.5);opacity:1}100%{transform:scale(2.1);opacity:0}}
+  .legend{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+  .lchip{border:2px solid var(--ink);background:#fff;border-radius:999px;padding:5px 14px;cursor:pointer;font-family:inherit;font-weight:700;font-size:.85rem;display:inline-flex;align-items:center;gap:7px}
+  .lchip i{width:22px;height:9px;border-radius:3px;display:inline-block;border:1.5px solid var(--ink)}
+  .lchip.on{background:var(--ink);color:#fff}
+  #mapInfo{margin-top:14px;background:#fff;border:2.5px dashed var(--ink);padding:14px 16px;line-height:1.9;font-size:.92rem}
+  #mapInfo h4{margin:0 0 4px;font-size:1.15rem}
+  .relChip{border:2px solid var(--ink);background:var(--paper);border-radius:999px;padding:2px 12px;cursor:pointer;font-family:inherit;font-size:.82rem;font-weight:700;margin:2px}
+  .relChip:hover{background:var(--amber)}
+
+  /* ---------- controls / buttons ---------- */
+  .ctlBar{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px;align-items:flex-end}
+  .ctlBar .f{flex:1;min-width:170px}
+  label{display:block;font-size:.82rem;font-weight:700;margin-bottom:6px}
+  input,select{width:100%;background:#fff;color:var(--ink);border:2.5px solid var(--ink);border-radius:7px;padding:10px 12px;font-size:.92rem;font-family:inherit}
+  input:focus,select:focus{outline:3px solid var(--amber);outline-offset:1px}
+  .btnS{border:2.5px solid var(--ink);background:#fff;color:var(--ink);padding:9px 16px;font-weight:800;cursor:pointer;box-shadow:4px 4px 0 var(--ink);font-family:inherit;border-radius:7px;font-size:.9rem;white-space:nowrap}
+  .btnS:active{transform:translate(2px,2px);box-shadow:1px 1px 0 var(--ink)}
+  .btnS.primary{background:var(--ink);color:#fff}
+  .btnS.amber{background:var(--amber)}
+  .facChip{border:2px solid var(--ink);background:#fff;border-radius:999px;padding:7px 14px;cursor:pointer;font-family:inherit;font-size:.85rem;font-weight:700}
+  .facChip.on{background:var(--ink);color:#fff}
+
+  /* ---------- station rows ---------- */
+  .stRow{background:var(--tile);border:2.5px solid var(--ink);box-shadow:5px 5px 0 var(--ink);margin-bottom:10px}
+  .stHead{display:flex;gap:12px;align-items:center;padding:12px 14px;cursor:pointer;flex-wrap:wrap}
+  .stHead:hover{background:#FFF6DE}
+  .dots{display:flex;flex:0 0 auto}
+  .dot{width:15px;height:15px;border-radius:50%;border:2px solid var(--ink);margin-inline-start:-5px}
+  .dot:first-child{margin-inline-start:0}
+  .stFa{font-weight:800;font-size:1.05rem}
+  .stEn{color:var(--muted);direction:ltr;font-size:.74rem;letter-spacing:1.5px;text-transform:uppercase}
+  .facIcons{margin-inline-start:auto;display:flex;gap:6px;flex-wrap:wrap}
+  .facI{background:var(--paper);border:1.5px solid var(--ink);border-radius:6px;padding:2px 8px;font-size:.76rem;font-weight:700}
+  .stDetail{display:none;border-top:2.5px dashed var(--ink);padding:13px 16px;background:#FBF8EE;font-size:.9rem;line-height:2}
+  .stDetail.open{display:block}
+  .badge{display:inline-block;padding:2px 10px;border-radius:999px;font-size:.74rem;font-weight:800;border:1.5px solid var(--ink);color:#fff}
+  .empty{background:var(--tile);border:2.5px dashed var(--ink);padding:26px;text-align:center;color:var(--muted);font-weight:700}
+  .countLine{color:var(--muted);font-size:.85rem;margin:4px 2px 12px;font-weight:700}
+
+  /* ---------- line poster cards ---------- */
+  .lineGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:20px}
+  .lineCard{background:#fff;border:3px solid var(--ink);box-shadow:8px 8px 0 var(--ink);overflow:hidden}
+  .lcHead{padding:15px 17px;color:#fff;display:flex;align-items:center;gap:13px;border-bottom:3px solid var(--ink)}
+  .lcNum{width:54px;height:54px;border-radius:50%;background:#fff;color:var(--ink);border:3px solid var(--ink);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:1.3rem;flex:0 0 auto}
+  .lcHead h3{margin:0;font-size:1.2rem}
+  .lcHead .en{font-size:.7rem;letter-spacing:2.5px;text-transform:uppercase;opacity:.85}
+  .lcBody{padding:15px 17px}
+  .lcTerm{display:flex;justify-content:space-between;font-weight:800;font-size:.95rem}
+  .lcBar{height:13px;border:2px solid var(--ink);background:#fff;margin:11px 0 12px;position:relative}
+  .lcBar i{position:absolute;inset-inline-start:0;top:0;bottom:0;display:block}
+  .lcStations{display:flex;gap:6px;overflow-x:auto;padding:4px 2px 10px;scrollbar-width:thin}
+  .lcStations span{white-space:nowrap;background:var(--paper);border:1.5px solid var(--ink);border-radius:999px;padding:2px 11px;font-size:.78rem;font-weight:700}
+  .lcBtns{display:flex;gap:9px;flex-wrap:wrap;margin-top:4px}
+
+  /* ---------- nearest ---------- */
+  .nearGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px;margin-top:16px}
+  .nearCard{background:#fff;border:2.5px solid var(--ink);box-shadow:6px 6px 0 var(--ink);padding:16px}
+  .nearCard h4{margin:0 0 2px;font-size:1.1rem}
+  .nearCard .dist{font-size:1.5rem;font-weight:800;color:var(--red)}
+  .nearBtns{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+
+  footer.signFoot{background:var(--navy);color:#B9CCE4;border-top:6px solid #000;margin-top:30px}
+  footer .footInner{max-width:1180px;margin:0 auto;padding:26px 20px 34px;line-height:2;font-size:.9rem}
+  footer a{color:#9FC3FF}
+  #toastD{position:fixed;bottom:22px;right:50%;transform:translateX(50%);background:var(--ink);color:#fff;border:2.5px solid var(--amber);padding:11px 22px;border-radius:8px;display:none;z-index:99;font-weight:700;box-shadow:5px 5px 0 rgba(0,0,0,.4)}
 </style>
 </head>
 <body>
-<h1>🚇 مترو رانر تهران</h1>
-<div class="sub">روی خطوط واقعی مترو برو — از ایستگاه‌ها رد شو، سکه جمع کن، از مانع بپر و خم شو!</div>
 
-<div id="gameWrap">
-  <canvas id="game" width="960" height="540"></canvas>
+<div id="tickerWrap" dir="ltr"><div id="tickerTrack"></div></div>
 
-  <div id="touchControls">
-    <button id="touchDuck" aria-label="خم شو">⬇️</button>
-    <button id="touchJump" aria-label="بپر">⬆️</button>
-  </div>
-
-  <!-- main menu -->
-  <div class="overlay" id="menuOverlay">
-    <div class="panel">
-      <h2>🚇 مترو رانر تهران</h2>
-      <p>قطار رو روی ریل‌های واقعی شهر برون! از روی مانع بپر، زیر تابلو خم شو، از روی خرابی ریل رد شو و سکه جمع کن.<br>یه خط انتخاب کن — ایستگاه‌ها به ترتیب واقعی میان:</p>
-      <div class="lines" id="lineList"></div>
-      <button class="gbtn" id="startBtn">🚀 شروع حرکت</button>
-      <div class="keys">
-        <span><kbd>Space</kbd> / <kbd>↑</kbd> پرش</span>
-        <span><kbd>↓</kbd> خم شدن / سقوط سریع</span>
-        <span><kbd>P</kbd> توقف</span>
-        <span><kbd>M</kbd> صدا</span>
+<header class="signHead">
+  <div class="headInner pagePad">
+    <div class="headRow">
+      <div class="roundel"><span class="bar">مترو · METRO</span></div>
+      <div class="titleBlock">
+        <div class="en">Tehran Metro — Ground Level &amp; The Game</div>
+        <h1>متروی تهران</h1>
+        <div class="desc">داشبورد خطوط و ایستگاه‌ها + بازی رانر قطار — همه در یک ایستگاه سفر 🚇</div>
       </div>
-      <p id="bestLine" style="margin:12px 0 0"></p>
-    </div>
-  </div>
-
-  <!-- pause -->
-  <div class="overlay hidden" id="pauseOverlay">
-    <div class="panel">
-      <h2>⏸️ توقف حرکت</h2>
-      <p>قطار ایستاده… یه نفس عمیق بکش 😄</p>
-      <button class="gbtn" id="resumeBtn">▶️ ادامه</button>
-      <button class="gbtn secondary" id="restartBtn1">🔄 شروع دوباره</button>
-      <button class="gbtn secondary" id="menuBtn1">🏠 منوی اصلی</button>
-    </div>
-  </div>
-
-  <!-- game over -->
-  <div class="overlay hidden" id="overOverlay">
-    <div class="panel">
-      <h2>💥 قطار از ریل خارج شد!</h2>
-      <div class="statsGrid">
-        <div class="cell"><b id="finalScore">۰</b><span>امتیاز</span></div>
-        <div class="cell"><b id="finalStations">۰</b><span>ایستگاه طی‌شده</span></div>
-        <div class="cell"><b id="finalTokens">۰</b><span>سکه</span></div>
+      <div class="depBoard">
+        <h3>DEPARTURES · قطارهای بعدی</h3>
+        <div id="depRows"></div>
       </div>
-      <p id="newRecord" style="color:#fbbf24;font-weight:700"></p>
-      <button class="gbtn" id="restartBtn2">🔄 تلاش دوباره</button>
-      <button class="gbtn secondary" id="menuBtn2">🏠 تغییر خط</button>
     </div>
+    <div id="lineStrip" title="نوار خطوط مترو — طول هر بخش متناسب با تعداد ایستگاه‌های آن خط"></div>
   </div>
-</div>
+</header>
 
-<div class="hintbar">
-  <kbd>Space</kbd>/<kbd>↑</kbd> پرش (نگه داشتن = پرش بلندتر) · <kbd>↓</kbd> خم شو / سقوط سریع · <kbd>P</kbd> توقف · <kbd>M</kbd> صدا
-  <br>در موبایل: دکمه‌های روی صفحه.
-</div>
+<nav id="journeyRail" aria-label="سفر در صفحه">
+  <button data-target="gameStation" style="--c:#D0021B" title="ایستگاه بازی">۱</button>
+  <button data-target="infoStation" style="--c:#001B3A" title="آمار شبکه">۲</button>
+  <button data-target="mapStation" style="--c:#2F4389" title="نقشه خطوط">۳</button>
+  <button data-target="browseStation" style="--c:#67C5F5" title="ایستگاه‌ها">۴</button>
+  <button data-target="linesStation" style="--c:#E6C200" title="خطوط مترو">۵</button>
+  <button data-target="nearestStation" style="--c:#007E46" title="نزدیک‌ترین ایستگاه">۶</button>
+</nav>
+
+<main class="pagePad">
+
+  <!-- ================= station 1: game ================= -->
+  <section class="station" id="gameStation" style="--c:#D0021B">
+    <div class="stationHead">
+      <div class="stNum">۱</div>
+      <div class="stHeadTxt"><h2>ایستگاه بازی</h2><div class="en">Game Station — Play the Metro Runner</div></div>
+      <div class="way">سوار قطار شو ◀</div>
+    </div>
+    <div class="platform">
+      <div class="platSign"><span class="dot"></span><span>🚇 سکوی حرکت — قطار آماده حرکت است؛ مقصد را انتخاب کن و سوار شو!</span></div>
+      <div id="gameWrap">
+        <canvas id="game" width="960" height="540"></canvas>
+        <div id="touchControls">
+          <button id="touchDuck" aria-label="خم شو">⬇️</button>
+          <button id="touchJump" aria-label="بپر">⬆️</button>
+        </div>
+        <div class="overlay" id="menuOverlay">
+          <div class="panel">
+            <h2>🚇 مترو رانر تهران</h2>
+            <p>قطار رو روی ریل‌های واقعی شهر برون! از روی مانع بپر، زیر تابلو خم شو، از روی خرابی ریل رد شو و سکه جمع کن.<br>یه خط انتخاب کن — ایستگاه‌ها به ترتیب واقعی میان:</p>
+            <div class="lines" id="lineList"></div>
+            <button class="gbtn" id="startBtn">🚀 شروع حرکت</button>
+            <div class="keys">
+              <span><kbd>Space</kbd> / <kbd>↑</kbd> پرش</span>
+              <span><kbd>↓</kbd> خم شدن / سقوط سریع</span>
+              <span><kbd>P</kbd> توقف</span>
+              <span><kbd>M</kbd> صدا</span>
+            </div>
+            <p id="bestLine" style="margin:12px 0 0"></p>
+          </div>
+        </div>
+        <div class="overlay hidden" id="pauseOverlay">
+          <div class="panel">
+            <h2>⏸️ توقف حرکت</h2>
+            <p>قطار ایستاده… یه نفس عمیق بکش 😄</p>
+            <button class="gbtn" id="resumeBtn">▶️ ادامه</button>
+            <button class="gbtn secondary" id="restartBtn1">🔄 شروع دوباره</button>
+            <button class="gbtn secondary" id="menuBtn1">🏠 منوی اصلی</button>
+          </div>
+        </div>
+        <div class="overlay hidden" id="overOverlay">
+          <div class="panel">
+            <h2>💥 قطار از ریل خارج شد!</h2>
+            <div class="statsGrid">
+              <div class="cell"><b id="finalScore">۰</b><span>امتیاز</span></div>
+              <div class="cell"><b id="finalStations">۰</b><span>ایستگاه طی‌شده</span></div>
+              <div class="cell"><b id="finalTokens">۰</b><span>سکه</span></div>
+            </div>
+            <p id="newRecord" style="color:#B45309;font-weight:700"></p>
+            <button class="gbtn" id="restartBtn2">🔄 تلاش دوباره</button>
+            <button class="gbtn secondary" id="menuBtn2">🏠 تغییر خط</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="hintbar">
+      <kbd>Space</kbd>/<kbd>↑</kbd> پرش (نگه داشتن = پرش بلندتر) · <kbd>↓</kbd> خم شو / سقوط سریع · <kbd>P</kbd> توقف · <kbd>M</kbd> صدا
+      <br>در موبایل: دکمه‌های روی صفحه بازی.
+    </div>
+  </section>
+
+  <!-- ================= station 2: network stats ================= -->
+  <section class="station" id="infoStation" style="--c:#001B3A">
+    <div class="stationHead">
+      <div class="stNum">۲</div>
+      <div class="stHeadTxt"><h2>آمار شبکه</h2><div class="en">Network at a Glance</div></div>
+      <div class="way">شبکه در یک نگاه ◀</div>
+    </div>
+    <p class="introTxt">شبکه متروی تهران امروز یکی از بزرگ‌ترین شبکه‌های حمل‌ونقل زیرزمینی خاورمیانه است؛ هفت خط فعال، صدها ایستگاه و میلیون‌ها سفر روزانه. این صفحه بر اساس دیتای واقعی ایستگاه‌ها ساخته شده — از همین‌جا می‌توانی روی نقشه بچرخی، ایستگاه‌ها را بگردی، نزدیک‌ترین ایستگاه به خودت را پیدا کنی، یا مستقیم سوار قطار بازی شوی.</p>
+    <div class="tiles" id="tiles"></div>
+  </section>
+
+  <!-- ================= station 3: schematic map ================= -->
+  <section class="station" id="mapStation" style="--c:#2F4389">
+    <div class="stationHead">
+      <div class="stNum">۳</div>
+      <div class="stHeadTxt"><h2>نقشه خطوط</h2><div class="en">Schematic Map — Click a Station</div></div>
+      <div class="way">نقشه سفر ◀</div>
+    </div>
+    <div class="legend" id="mapLegend"></div>
+    <div class="mapBoard">
+      <div id="mapSvgWrap"></div>
+      <div id="mapInfo">روی هر نقطهٔ سفید روی نقشه کلیک کن تا اطلاعات ایستگاه را ببینی. دایره‌های بزرگ‌تر ایستگاه‌های تبادلی‌اند (بین دو خط).</div>
+    </div>
+    <p class="small" style="color:var(--muted);margin-top:10px">نقشه بر اساس مختصات جغرافیایی ثبت‌شدهٔ ۱۰۱ ایستگاه از ۱۵۰ ایستگاه شبکه رسم شده است؛ ایستگاه‌های بدون مختصات روی نقشه نیامده‌اند اما در جستجو و خطوط وجود دارند.</p>
+  </section>
+
+  <!-- ================= station 4: station browser ================= -->
+  <section class="station" id="browseStation" style="--c:#67C5F5">
+    <div class="stationHead">
+      <div class="stNum">۴</div>
+      <div class="stHeadTxt"><h2>ایستگاه‌به‌ایستگاه</h2><div class="en">Station Browser</div></div>
+      <div class="way">همه ایستگاه‌ها ◀</div>
+    </div>
+    <div class="ctlBar">
+      <div class="f"><label>جستجو در نام ایستگاه (فارسی/انگلیسی)</label><input id="brSearch" placeholder="مثلاً: ولیعصر، Tajrish…"></div>
+      <div class="f"><label>خط</label><select id="brLine"><option value="">همه خطوط</option></select></div>
+      <div class="f"><label>مرتب‌سازی</label><select id="brSort"><option value="name">نام ایستگاه</option><option value="line">به ترتیب خط</option></select></div>
+      <button class="btnS amber" id="exportCsvBtn" type="button">⬇️ خروجی CSV</button>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px" id="facChips"></div>
+    <div class="countLine" id="browseCount"></div>
+    <div id="stationList"></div>
+  </section>
+
+  <!-- ================= station 5: the lines ================= -->
+  <section class="station" id="linesStation" style="--c:#E6C200">
+    <div class="stationHead">
+      <div class="stNum">۵</div>
+      <div class="stHeadTxt"><h2>خطوط مترو</h2><div class="en">The Seven Lines</div></div>
+      <div class="way">هفت مسیر ◀</div>
+    </div>
+    <div class="lineGrid" id="lineCards"></div>
+  </section>
+
+  <!-- ================= station 6: nearest station ================= -->
+  <section class="station" id="nearestStation" style="--c:#007E46">
+    <div class="stationHead">
+      <div class="stNum">۶</div>
+      <div class="stHeadTxt"><h2>نزدیک‌ترین ایستگاه به من</h2><div class="en">Nearest Station to Me</div></div>
+      <div class="way">از اینجا شروع کن ◀</div>
+    </div>
+    <p class="introTxt">موقعیتت را از مرورگر بگیر تا نزدیک‌ترین ایستگاه‌ها (با فاصله واقعی) را پیدا کنی — بعد مستقیم با قطار همان خط بازی کن یا ایستگاه را روی نقشه ببین.</p>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:10px">
+      <button class="btnS primary" id="geoBtn" type="button">📍 موقعیت من را پیدا کن</button>
+      <button class="btnS" id="geoDemoBtn" type="button">🎯 دمو: مرکز تهران (میدان ولیعصر)</button>
+    </div>
+    <div class="nearGrid" id="nearestResults"></div>
+  </section>
+</main>
+
+<footer class="signFoot">
+  <div class="footInner pagePad">
+    <b style="color:#fff">🚇 متروی تهران — سفر خوبی داشته باشید!</b>
+    <br>داشبورد و بازی بر اساس دیتای پروژهٔ <a href="https://github.com/Abolfazl-Arzandi/Tehran-Metro-Stations" target="_blank" rel="noopener">Tehran-Metro-Stations</a> ساخته شده‌اند (۱۵۰ ایستگاه، ۷ خط).
+    ترتیب ایستگاه‌ها در هر خط از روابط همسایگی دیتا بازسازی شده و نقشه بر اساس مختصات ثبت‌شدهٔ ایستگاه‌ها رسم می‌شود.
+    <br><a href="https://github.com/Abolfazl-Arzandi/Tehran-Metro-Game" target="_blank" rel="noopener">ریپوی این صفحه (بازی + داشبورد)</a> · <a href="https://github.com/Abolfazl-Arzandi" target="_blank" rel="noopener">ساختهٔ Abolfazl Arzandi</a>
+  </div>
+</footer>
+<div id="toastD"></div>
 
 <script>
 "use strict";
@@ -108,7 +354,9 @@
    Data injected at build time from Tehran-Metro-Stations dataset
    (150 stations, 7 lines, station order rebuilt from adjacency).
    ============================================================ */
-const METRO_LINES = [{"id":1,"nameFa":"خط ۱","color":"#E0001F","stations":[{"en":"Tajrish","fa":"تجریش"},{"en":"Gheytariyeh","fa":"قیطریه"},{"en":"Shahid Sadr","fa":"شهید صدر"},{"en":"Qolhak","fa":"قلهک"},{"en":"Doctor Shariati","fa":"دکتر شریعتی"},{"en":"Mirdamad","fa":"میرداماد"},{"en":"Shahid Haghani","fa":"شهید حقانی"},{"en":"Shahid Hemmat","fa":"شهید همت"},{"en":"Mosalla-ye Imam Khomeini","fa":"مصلی امام خمینی"},{"en":"Shahid Beheshti","fa":"شهید بهشتی"},{"en":"Shahid Mofattah","fa":"شهید مفتح"},{"en":"Shohada-ye Haftom-e Tir","fa":"شهدای هفتم تیر"},{"en":"Ayatollah Taleghani","fa":"آیت‌الله طالقانی"},{"en":"Darvazeh Dolat","fa":"دروازه دولت"},{"en":"Sa'adi","fa":"سعدی"},{"en":"Imam Khomeini","fa":"امام خمینی"},{"en":"Panzdah-e Khordad","fa":"پانزده خرداد"},{"en":"Khayyam","fa":"خیام"},{"en":"Meydan-e Mohammadiyeh","fa":"میدان محمدیه"},{"en":"Shoush","fa":"شوش"},{"en":"Payaneh Jonoub(Jonoub Terminal)","fa":"پایانه جنوبی"},{"en":"Shahid Bokharaei","fa":"شهید بخارایی"},{"en":"Aliabad","fa":"علی‌آباد"},{"en":"Javanmard-e Ghassab","fa":"جوانمرد قصاب"},{"en":"Shahr-e Rey","fa":"شهر ری"},{"en":"Palayeshgah","fa":"پالایشگاه"},{"en":"Shahed - BagherShahr","fa":"شاهد - باقرشهر"},{"en":"Namayeshgah-e Shahr-e Aftab","fa":"نمایشگاه شهر آفتاب"},{"en":"Vavan","fa":"واوان"},{"en":"Emam Khomeini Airport","fa":"فرودگاه امام خمینی"},{"en":"Shahr-e Parand","fa":"شهر پرند"},{"en":"Holy Shrine of Imam Khomeini","fa":"حرم مطهر امام خمینی"},{"en":"Kahrizak","fa":"کهریزک"}]},{"id":2,"nameFa":"خط ۲","color":"#2F4389","stations":[{"en":"Farhangsara","fa":"فرهنگسرا"},{"en":"Tehranpars","fa":"تهرانپارس"},{"en":"Shahid Bagheri","fa":"شهید باقری"},{"en":"Daneshgah-e Elm va Sanat","fa":"دانشگاه علم و صنعت"},{"en":"Sarsabz","fa":"سرسبز"},{"en":"Janbazan","fa":"جانبازان"},{"en":"Fadak","fa":"فدک"},{"en":"Sabalan","fa":"سبلان"},{"en":"Shahid Madani","fa":"شهید مدنی"},{"en":"Imam Hussein","fa":"امام حسین"},{"en":"Darvazeh Shemiran","fa":"دروازه شمیران"},{"en":"Baharistan","fa":"بهارستان"},{"en":"Mellat","fa":"ملت"},{"en":"Imam Khomeini","fa":"امام خمینی"},{"en":"Hasan Abad","fa":"حسن آباد"},{"en":"Daneshgah-e Imam Ali","fa":"دانشگاه امام علی"},{"en":"Meydan-e Horr","fa":"میدان حر"},{"en":"Shahid Navab-e Safavi","fa":"شهید نواب صفوی"},{"en":"Shademan","fa":"شادمان"},{"en":"Daneshgah-e Sharif","fa":"دانشگاه شریف"},{"en":"Tarasht","fa":"طرشت"},{"en":"Tehran (Sadeghiyeh)","fa":"تهران (صادقیه)"}]},{"id":3,"nameFa":"خط ۳","color":"#67C5F5","stations":[{"en":"Qa'em","fa":"قائم"},{"en":"Shahid Mahallati","fa":"شهید محلاتی"},{"en":"Aghdasiyeh","fa":"اقدسیه"},{"en":"Nobonyad","fa":"نوبنیاد"},{"en":"Hoseinabad","fa":"حسین‌آباد"},{"en":"Meydan-e Heravi","fa":"میدان هروی"},{"en":"Shahid Zeynoddin","fa":"شهید زین‌الدین"},{"en":"Khajeh Abdollah-e Ansari","fa":"خواجه عبدالله انصاری"},{"en":"Shahid Sayyad Shirazi","fa":"شهید صیاد شیرازی"},{"en":"Shahid Ghodousi","fa":"شهید قدوسی"},{"en":"Sohrevardi","fa":"سهروردی"},{"en":"Shahid Beheshti","fa":"شهید بهشتی"},{"en":"Mirza-ye Shirazi","fa":"میرزا شیرازی"},{"en":"Meydan-e Jahad","fa":"میدان جهاد"},{"en":"Meydan-e Hazrat Vali Asr","fa":"میدان حضرت ولیعصر"},{"en":"Teatr-e Shahr","fa":"تئاتر شهر"},{"en":"Moniriyeh","fa":"منیریه"},{"en":"Mahdiyeh","fa":"مهدیه"},{"en":"Rahahan","fa":"راه آهن"},{"en":"Javadiyeh","fa":"جوادیه"},{"en":"Zamzam","fa":"زمزم"},{"en":"Shahrak-e Shariaty","fa":"شهرک شریعتی"},{"en":"Abdol Abad","fa":"عبدل آباد"},{"en":"Nemat Abad","fa":"نعمت آباد"},{"en":"Azadegan","fa":"آزادگان"}]},{"id":4,"nameFa":"خط ۴","color":"#F8E100","stations":[{"en":"Shahid Kolahdooz","fa":"شهید کلاهدوز"},{"en":"Niroohavaii","fa":"نیروهوایی"},{"en":"Nabard","fa":"نبرد"},{"en":"Piroozi","fa":"پیروزی"},{"en":"Ebn-e Sina","fa":"ابن سینا"},{"en":"Meydan-e Shohada","fa":"میدان شهدا"},{"en":"Darvazeh Shemiran","fa":"دروازه شمیران"},{"en":"Darvazeh Dolat","fa":"دروازه دولت"},{"en":"Ferdowsi","fa":"فردوسی"},{"en":"Teatr-e Shahr","fa":"تئاتر شهر"},{"en":"Meydan-e Enghelab-e Eslami","fa":"میدان انقلاب اسلامی"},{"en":"Towhid","fa":"توحید"},{"en":"Shademan","fa":"شادمان"},{"en":"Doctor Habibollah","fa":"دکتر حبیب‌الله"},{"en":"Ostad Mo'in","fa":"استاد معین"},{"en":"Meydan-e Azadi","fa":"میدان آزادی"},{"en":"Bimeh","fa":"بیمه"},{"en":"Shahrak-e Ekbatan","fa":"شهرک اکباتان"},{"en":"Eram-e Sabz","fa":"ارم سبز"},{"en":"Allameh Jafari","fa":"علامه جعفری"},{"en":"Mehrabad Airport Terminal 1&2","fa":"پایانه ۱ و ۲ فرودگاه مهرآباد"},{"en":"Mehrabad Airport Terminal 4&6","fa":"پایانه ۴ و ۶ فرودگاه مهرآباد"},{"en":"Chaharbagh","fa":"چهارباغ"}]},{"id":5,"nameFa":"خط ۵","color":"#007E46","stations":[{"en":"Tehran (Sadeghiyeh)","fa":"تهران (صادقیه)"},{"en":"Eram-e Sabz","fa":"ارم سبز"},{"en":"Varzeshgah-e Azadi","fa":"ورزشگاه آزادی"},{"en":"Chitgar","fa":"چیتگر"},{"en":"Iran Khodro","fa":"ایران‌خودرو"},{"en":"Vardavard","fa":"وردآورد"},{"en":"Garmdareh","fa":"گرم‌دره"},{"en":"Atmosphere","fa":"اتمسفر"},{"en":"Karaj","fa":"کرج"},{"en":"Mohammadshahr","fa":"محمدشهر"},{"en":"Golshahr","fa":"گلشهر"},{"en":"Shahid Sepahbod Qasem Soleimani","fa":"شهید سپهبد قاسم سلیمانی"}]},{"id":6,"nameFa":"خط ۶","color":"#EF639F","stations":[{"en":"Haram-e Hazrat-e Abdol Azim","fa":"حرم حضرت عبدالعظیم"},{"en":"Meydan-e Hazrat-e Abdol Azim","fa":"میدان حضرت عبدالعظیم"},{"en":"Ebn-e Babviyeh","fa":"ابن بابویه"},{"en":"Cheshmeh Ali","fa":"چشمه علی"},{"en":"Shohada-ye Dowlat Abad","fa":"شهدای دولت‌آباد"},{"en":"Kiyan Shahr","fa":"کیان شهر"},{"en":"Be'sat","fa":"بعثت"},{"en":"Shahid Rezaei","fa":"شهید رضایی"},{"en":"Meydan-e Khorasan","fa":"میدان خراسان"},{"en":"Shohada-ye Hefdah-e Shahrivar","fa":"شهدای هفده شهریور"},{"en":"Amirkabir","fa":"امیرکبیر"},{"en":"Meydan-e Shohada","fa":"میدان شهدا"},{"en":"Imam Hussein","fa":"امام حسین"},{"en":"Sarbaz","fa":"سرباز"},{"en":"Bahar Shiraz (Khanevadeh Hospital)","fa":"بهار شیراز (بیمارستان خانواده)"},{"en":"Shohada-ye Haftom-e Tir","fa":"شهدای هفتم تیر"},{"en":"Shahid Nejatollahi","fa":"شهید نجات اللهی"},{"en":"Meydan-e Hazrat Vali Asr","fa":"میدان حضرت ولیعصر"},{"en":"Bustan-e Laleh","fa":"بوستان لاله"},{"en":"Karagar","fa":"کارگر"},{"en":"Daneshgah-e Tarbiat Modarres","fa":"دانشگاه تربیت مدرس"},{"en":"Shahrak-e Azmayesh","fa":"شهرک آزمایش"},{"en":"Marzdaran","fa":"مرزداران"},{"en":"Yadegar-e Imam","fa":"یادگار امام"},{"en":"Shahid Ashrafi Esfahani","fa":"شهید اشرفی اصفهانی"},{"en":"Shahid Sattari","fa":"شهید ستاری"},{"en":"Ayatollah Kashani","fa":"آیت‌الله کاشانی"},{"en":"Shahr-e Ziba","fa":"شهر زیبا"},{"en":"Shahran","fa":"شهران"},{"en":"Shohada-ye Kan","fa":"شهدای کن"},{"en":"Kouhsar","fa":"کوهسار"}]},{"id":7,"nameFa":"خط ۷","color":"#7F0B74","stations":[{"en":"Varzeshgah-e Takhti","fa":"ورزشگاه تختی"},{"en":"Basij","fa":"بسیج"},{"en":"Ahang","fa":"آهنگ"},{"en":"Chehel Tan-e Doulab","fa":"چهل تن دولاب"},{"en":"Shohada-ye Hefdah-e Shahrivar","fa":"شهدای هفده شهریور"},{"en":"Meydan-e Ghiyam","fa":"میدان قیام"},{"en":"Mowlavi","fa":"مولوی"},{"en":"Meydan-e Mohammadiyeh","fa":"میدان محمدیه"},{"en":"Mahdiyeh","fa":"مهدیه"},{"en":"Helal Ahmar","fa":"هلال احمر"},{"en":"Beryanak","fa":"بریانک"},{"en":"Komeyl","fa":"کمیل"},{"en":"Roudaki","fa":"رودکی"},{"en":"Shahid Navab-e Safavi","fa":"شهید نواب صفوی"},{"en":"Towhid","fa":"توحید"},{"en":"Modafean-e Salamat","fa":"مدافعان سلامت"},{"en":"Daneshgah-e Tarbiat Modarres","fa":"دانشگاه تربیت مدرس"},{"en":"Boostan-e Goftegou","fa":"بوستان گفتگو"},{"en":"Milad Tower","fa":"برج میلاد"},{"en":"Meydan-e San'at","fa":"میدان صنعت"},{"en":"Shahid Dadman","fa":"شهید دادمان"},{"en":"Meydan-e Ketab","fa":"میدان کتاب"}]}];
+const METRO_DATA = {"lines":[{"id":1,"nameFa":"خط ۱","color":"#E0001F","stations":[{"en":"Tajrish","fa":"تجریش"},{"en":"Gheytariyeh","fa":"قیطریه"},{"en":"Shahid Sadr","fa":"شهید صدر"},{"en":"Qolhak","fa":"قلهک"},{"en":"Doctor Shariati","fa":"دکتر شریعتی"},{"en":"Mirdamad","fa":"میرداماد"},{"en":"Shahid Haghani","fa":"شهید حقانی"},{"en":"Shahid Hemmat","fa":"شهید همت"},{"en":"Mosalla-ye Imam Khomeini","fa":"مصلی امام خمینی"},{"en":"Shahid Beheshti","fa":"شهید بهشتی"},{"en":"Shahid Mofattah","fa":"شهید مفتح"},{"en":"Shohada-ye Haftom-e Tir","fa":"شهدای هفتم تیر"},{"en":"Ayatollah Taleghani","fa":"آیت‌الله طالقانی"},{"en":"Darvazeh Dolat","fa":"دروازه دولت"},{"en":"Sa'adi","fa":"سعدی"},{"en":"Imam Khomeini","fa":"امام خمینی"},{"en":"Panzdah-e Khordad","fa":"پانزده خرداد"},{"en":"Khayyam","fa":"خیام"},{"en":"Meydan-e Mohammadiyeh","fa":"میدان محمدیه"},{"en":"Shoush","fa":"شوش"},{"en":"Payaneh Jonoub(Jonoub Terminal)","fa":"پایانه جنوبی"},{"en":"Shahid Bokharaei","fa":"شهید بخارایی"},{"en":"Aliabad","fa":"علی‌آباد"},{"en":"Javanmard-e Ghassab","fa":"جوانمرد قصاب"},{"en":"Shahr-e Rey","fa":"شهر ری"},{"en":"Palayeshgah","fa":"پالایشگاه"},{"en":"Shahed - BagherShahr","fa":"شاهد - باقرشهر"},{"en":"Namayeshgah-e Shahr-e Aftab","fa":"نمایشگاه شهر آفتاب"},{"en":"Vavan","fa":"واوان"},{"en":"Emam Khomeini Airport","fa":"فرودگاه امام خمینی"},{"en":"Shahr-e Parand","fa":"شهر پرند"},{"en":"Holy Shrine of Imam Khomeini","fa":"حرم مطهر امام خمینی"},{"en":"Kahrizak","fa":"کهریزک"}]},{"id":2,"nameFa":"خط ۲","color":"#2F4389","stations":[{"en":"Farhangsara","fa":"فرهنگسرا"},{"en":"Tehranpars","fa":"تهرانپارس"},{"en":"Shahid Bagheri","fa":"شهید باقری"},{"en":"Daneshgah-e Elm va Sanat","fa":"دانشگاه علم و صنعت"},{"en":"Sarsabz","fa":"سرسبز"},{"en":"Janbazan","fa":"جانبازان"},{"en":"Fadak","fa":"فدک"},{"en":"Sabalan","fa":"سبلان"},{"en":"Shahid Madani","fa":"شهید مدنی"},{"en":"Imam Hussein","fa":"امام حسین"},{"en":"Darvazeh Shemiran","fa":"دروازه شمیران"},{"en":"Baharistan","fa":"بهارستان"},{"en":"Mellat","fa":"ملت"},{"en":"Imam Khomeini","fa":"امام خمینی"},{"en":"Hasan Abad","fa":"حسن آباد"},{"en":"Daneshgah-e Imam Ali","fa":"دانشگاه امام علی"},{"en":"Meydan-e Horr","fa":"میدان حر"},{"en":"Shahid Navab-e Safavi","fa":"شهید نواب صفوی"},{"en":"Shademan","fa":"شادمان"},{"en":"Daneshgah-e Sharif","fa":"دانشگاه شریف"},{"en":"Tarasht","fa":"طرشت"},{"en":"Tehran (Sadeghiyeh)","fa":"تهران (صادقیه)"}]},{"id":3,"nameFa":"خط ۳","color":"#67C5F5","stations":[{"en":"Qa'em","fa":"قائم"},{"en":"Shahid Mahallati","fa":"شهید محلاتی"},{"en":"Aghdasiyeh","fa":"اقدسیه"},{"en":"Nobonyad","fa":"نوبنیاد"},{"en":"Hoseinabad","fa":"حسین‌آباد"},{"en":"Meydan-e Heravi","fa":"میدان هروی"},{"en":"Shahid Zeynoddin","fa":"شهید زین‌الدین"},{"en":"Khajeh Abdollah-e Ansari","fa":"خواجه عبدالله انصاری"},{"en":"Shahid Sayyad Shirazi","fa":"شهید صیاد شیرازی"},{"en":"Shahid Ghodousi","fa":"شهید قدوسی"},{"en":"Sohrevardi","fa":"سهروردی"},{"en":"Shahid Beheshti","fa":"شهید بهشتی"},{"en":"Mirza-ye Shirazi","fa":"میرزا شیرازی"},{"en":"Meydan-e Jahad","fa":"میدان جهاد"},{"en":"Meydan-e Hazrat Vali Asr","fa":"میدان حضرت ولیعصر"},{"en":"Teatr-e Shahr","fa":"تئاتر شهر"},{"en":"Moniriyeh","fa":"منیریه"},{"en":"Mahdiyeh","fa":"مهدیه"},{"en":"Rahahan","fa":"راه آهن"},{"en":"Javadiyeh","fa":"جوادیه"},{"en":"Zamzam","fa":"زمزم"},{"en":"Shahrak-e Shariaty","fa":"شهرک شریعتی"},{"en":"Abdol Abad","fa":"عبدل آباد"},{"en":"Nemat Abad","fa":"نعمت آباد"},{"en":"Azadegan","fa":"آزادگان"}]},{"id":4,"nameFa":"خط ۴","color":"#F8E100","stations":[{"en":"Shahid Kolahdooz","fa":"شهید کلاهدوز"},{"en":"Niroohavaii","fa":"نیروهوایی"},{"en":"Nabard","fa":"نبرد"},{"en":"Piroozi","fa":"پیروزی"},{"en":"Ebn-e Sina","fa":"ابن سینا"},{"en":"Meydan-e Shohada","fa":"میدان شهدا"},{"en":"Darvazeh Shemiran","fa":"دروازه شمیران"},{"en":"Darvazeh Dolat","fa":"دروازه دولت"},{"en":"Ferdowsi","fa":"فردوسی"},{"en":"Teatr-e Shahr","fa":"تئاتر شهر"},{"en":"Meydan-e Enghelab-e Eslami","fa":"میدان انقلاب اسلامی"},{"en":"Towhid","fa":"توحید"},{"en":"Shademan","fa":"شادمان"},{"en":"Doctor Habibollah","fa":"دکتر حبیب‌الله"},{"en":"Ostad Mo'in","fa":"استاد معین"},{"en":"Meydan-e Azadi","fa":"میدان آزادی"},{"en":"Bimeh","fa":"بیمه"},{"en":"Shahrak-e Ekbatan","fa":"شهرک اکباتان"},{"en":"Eram-e Sabz","fa":"ارم سبز"},{"en":"Allameh Jafari","fa":"علامه جعفری"},{"en":"Mehrabad Airport Terminal 1&2","fa":"پایانه ۱ و ۲ فرودگاه مهرآباد"},{"en":"Mehrabad Airport Terminal 4&6","fa":"پایانه ۴ و ۶ فرودگاه مهرآباد"},{"en":"Chaharbagh","fa":"چهارباغ"}]},{"id":5,"nameFa":"خط ۵","color":"#007E46","stations":[{"en":"Tehran (Sadeghiyeh)","fa":"تهران (صادقیه)"},{"en":"Eram-e Sabz","fa":"ارم سبز"},{"en":"Varzeshgah-e Azadi","fa":"ورزشگاه آزادی"},{"en":"Chitgar","fa":"چیتگر"},{"en":"Iran Khodro","fa":"ایران‌خودرو"},{"en":"Vardavard","fa":"وردآورد"},{"en":"Garmdareh","fa":"گرم‌دره"},{"en":"Atmosphere","fa":"اتمسفر"},{"en":"Karaj","fa":"کرج"},{"en":"Mohammadshahr","fa":"محمدشهر"},{"en":"Golshahr","fa":"گلشهر"},{"en":"Shahid Sepahbod Qasem Soleimani","fa":"شهید سپهبد قاسم سلیمانی"}]},{"id":6,"nameFa":"خط ۶","color":"#EF639F","stations":[{"en":"Haram-e Hazrat-e Abdol Azim","fa":"حرم حضرت عبدالعظیم"},{"en":"Meydan-e Hazrat-e Abdol Azim","fa":"میدان حضرت عبدالعظیم"},{"en":"Ebn-e Babviyeh","fa":"ابن بابویه"},{"en":"Cheshmeh Ali","fa":"چشمه علی"},{"en":"Shohada-ye Dowlat Abad","fa":"شهدای دولت‌آباد"},{"en":"Kiyan Shahr","fa":"کیان شهر"},{"en":"Be'sat","fa":"بعثت"},{"en":"Shahid Rezaei","fa":"شهید رضایی"},{"en":"Meydan-e Khorasan","fa":"میدان خراسان"},{"en":"Shohada-ye Hefdah-e Shahrivar","fa":"شهدای هفده شهریور"},{"en":"Amirkabir","fa":"امیرکبیر"},{"en":"Meydan-e Shohada","fa":"میدان شهدا"},{"en":"Imam Hussein","fa":"امام حسین"},{"en":"Sarbaz","fa":"سرباز"},{"en":"Bahar Shiraz (Khanevadeh Hospital)","fa":"بهار شیراز (بیمارستان خانواده)"},{"en":"Shohada-ye Haftom-e Tir","fa":"شهدای هفتم تیر"},{"en":"Shahid Nejatollahi","fa":"شهید نجات اللهی"},{"en":"Meydan-e Hazrat Vali Asr","fa":"میدان حضرت ولیعصر"},{"en":"Bustan-e Laleh","fa":"بوستان لاله"},{"en":"Karagar","fa":"کارگر"},{"en":"Daneshgah-e Tarbiat Modarres","fa":"دانشگاه تربیت مدرس"},{"en":"Shahrak-e Azmayesh","fa":"شهرک آزمایش"},{"en":"Marzdaran","fa":"مرزداران"},{"en":"Yadegar-e Imam","fa":"یادگار امام"},{"en":"Shahid Ashrafi Esfahani","fa":"شهید اشرفی اصفهانی"},{"en":"Shahid Sattari","fa":"شهید ستاری"},{"en":"Ayatollah Kashani","fa":"آیت‌الله کاشانی"},{"en":"Shahr-e Ziba","fa":"شهر زیبا"},{"en":"Shahran","fa":"شهران"},{"en":"Shohada-ye Kan","fa":"شهدای کن"},{"en":"Kouhsar","fa":"کوهسار"}]},{"id":7,"nameFa":"خط ۷","color":"#7F0B74","stations":[{"en":"Varzeshgah-e Takhti","fa":"ورزشگاه تختی"},{"en":"Basij","fa":"بسیج"},{"en":"Ahang","fa":"آهنگ"},{"en":"Chehel Tan-e Doulab","fa":"چهل تن دولاب"},{"en":"Shohada-ye Hefdah-e Shahrivar","fa":"شهدای هفده شهریور"},{"en":"Meydan-e Ghiyam","fa":"میدان قیام"},{"en":"Mowlavi","fa":"مولوی"},{"en":"Meydan-e Mohammadiyeh","fa":"میدان محمدیه"},{"en":"Mahdiyeh","fa":"مهدیه"},{"en":"Helal Ahmar","fa":"هلال احمر"},{"en":"Beryanak","fa":"بریانک"},{"en":"Komeyl","fa":"کمیل"},{"en":"Roudaki","fa":"رودکی"},{"en":"Shahid Navab-e Safavi","fa":"شهید نواب صفوی"},{"en":"Towhid","fa":"توحید"},{"en":"Modafean-e Salamat","fa":"مدافعان سلامت"},{"en":"Daneshgah-e Tarbiat Modarres","fa":"دانشگاه تربیت مدرس"},{"en":"Boostan-e Goftegou","fa":"بوستان گفتگو"},{"en":"Milad Tower","fa":"برج میلاد"},{"en":"Meydan-e San'at","fa":"میدان صنعت"},{"en":"Shahid Dadman","fa":"شهید دادمان"},{"en":"Meydan-e Ketab","fa":"میدان کتاب"}]}],"stations":[{"en":"Tajrish","fa":"تجریش","lines":[1],"lat":35.804501,"lng":51.433643000000004,"address":"خیابان شریعتی-ضلع جنوب غربی میدان قدس","disabled":false,"fac":{"atm":false,"wc":false,"coffee":false,"grocery":false,"fastfood":false},"relations":["Gheytariyeh"]},{"en":"Gheytariyeh","fa":"قیطریه","lines":[1],"lat":35.793119,"lng":51.435252,"address":"خیابان دکترشریعتی - روبه روی پل رومی","disabled":false,"fac":{"atm":false,"wc":false,"coffee":false,"grocery":false,"fastfood":false},"relations":["Tajrish","Shahid Sadr"]},{"en":"Shahid Sadr","fa":"شهید صدر","lines":[1],"lat":35.785374,"lng":51.435639,"address":"100 متر بعد از تقاطع بزرگراه شهید صدر و خیابان دکتر شریعتی","disabled":false,"fac":{"atm":false,"wc":false,"coffee":false,"grocery":false,"fastfood":false},"relations":["Gheytariyeh","Qolhak"]},{"en":"Qolhak","fa":"قلهک","lines":[1],"lat":35.7726822,"lng":51.4379137,"address":"خیابان دکترشریعتی، بالاتر از دو راهی قلهک، نرسیده به خیابان دولت","disabled":false,"fac":{"atm":false,"wc":false,"coffee":false,"grocery":false,"fastfood":false},"relations":["Shahid Sadr","Doctor Shariati"]},{"en":"Doctor Shariati","fa":"دکتر شریعتی","lines":[1],"lat":35.7626452,"lng":51.4440981,"address":"خیابان دکتر شریعتی، بالاتر از بلوار میرداماد","disabled":false,"fac":{"atm":false,"wc":false,"coffee":false,"grocery":false,"fastfood":false},"relations":["Qolhak","Mirdamad"]},{"en":"Mirdamad","fa":"میرداماد","lines":[1],"lat":35.76006,"lng":51.43375,"address":"بلوار میرداماد، جنب پمپ بنزین، زیر ساختمان رز میرداماد","disabled":false,"fac":{"atm":false,"wc":false,"coffee":false,"grocery":false,"fastfood":false},"relations":["Doctor Shariati","Shahid Haghani"]},{"en":"Shahid Haghani","fa":"شهید حقانی","lines":[1],"lat":35.7565207,"lng":51.4257773,"address":"بزرگراه شهید حقانی - جنب پارک طالقانی","disabled":false,"fac":{"atm":false,"wc":false,"coffee":false,"grocery":false,"fastfood":false},"relations":["Mirdamad","Shahid Hemmat"]},{"en":"Shahid Hemmat","fa":"شهید همت","lines":[1],"lat":35.748228,"lng":51.427372,"address":"بزرگراه شهید همت ، جنب سازمان فرهنگ و ارتباطات اسلامی","disabled":false,"fac":{"atm":false,"wc":false,"coffee":false,"grocery":false,"fastfood":false},"relations":["Shahid Haghani","Mosalla-ye Imam Khomeini"]},{"en":"Mosalla-ye Imam Khomeini","fa":"مصلی امام خمینی","lines":[1],"lat":35.74073,"lng":51.427082,"address":"بزرگراه رسالت ، شمال مصلی ، روبروی سازمان فرهنگ و ارتباطات اسلامی","disabled":false,"fac":{"atm":false,"wc":false,"coffee":false,"grocery":false,"fastfood":false},"relations":["Shahid Hemmat","Shahid Beheshti"]},{"en":"Shahid Beheshti","fa":"شهید بهشتی","lines":[1,3],"lat":35.731037,"lng":51.42704,"address":"تقاطع خیابان های شهید بهشتی و شهید مفتح","disabled":false,"fac":{"atm":false,"wc":false,"coffee":false,"grocery":false,"fastfood":false},"relations":["Mosalla-ye Imam Khomeini","Sohrevardi","Mirza-ye Shirazi","Shahid Mofattah"]},{"en":"Shahid Mofattah","fa":"شهید مفتح","lines":[1],"lat":35.724453,"lng":51.427632,"address":"تقاطع خیابان های استاد شهید مطهری و شهید مفتح","disabled":false,"fac":{"atm":false,"wc":false,"coffee":false,"grocery":false,"fastfood":false},"relations":["Shahid Beheshti","Shohada-ye Haftom-e Tir"]},{"en":"Ayatollah Taleghani","fa":"آیت‌الله طالقانی","lines":[1],"lat":35.707161,"lng":51.425495,"address":"تقاطع خیابان آیت اله طالقانی و خیابان شهید مفتح","disabled":false,"fac":{"atm":false,"wc":false,"coffee":false,"grocery":false,"fastfood":false},"relations":["Shohada-ye Haftom-e Tir","Darvazeh Dolat"]},{"en":"Darvazeh Dolat","fa":"دروازه دولت","lines":[1,4],"lat":35.701316,"lng":51.425849,"address":"خیابان انقلاب اسلامی ، تقاطع سعدی شمالی و شهید مفتح","disabled":false,"fac":{"atm":false,"wc":false,"coffee":false,"grocery":false,"fastfood":false},"relations":["Ayatollah Taleghani","Ferdowsi","Darvazeh Shemiran","Sa'adi"]},{"en":"Sa'adi","fa":"سعدی","lines":[1],"lat":35.6934793,"lng":51.4244163,"address":"میدان استقلال - (میدان مخبرالدوله)","disabled":false,"fac":{"atm":false,"wc":false,"coffee":false,"grocery":false,"fastfood":false},"relations":["Darvazeh Dolat","Imam Khomeini"]},{"en":"Imam Khomeini","fa":"امام خمینی","lines":[1,2],"lat":35.686433,"lng":51.421171,"address":"میدان امام خمینی (ره)","disabled":false,"fac":{"atm":false,"wc":false,"coffee":false,"grocery":false,"fastfood":false},"relations":["Sa'adi","Hasan Abad","Mellat","Panzdah-e Khordad"]},{"en":"Panzdah-e Khordad","fa":"پانزده خرداد","lines":[1],"lat":35.678276,"lng":51.417287,"address":"تقاطع خیابان های پانزد خرداد و خیام - چهارراه گلوبندک","disabled":false,"fac":{"atm":false,"wc":false,"coffee":false,"grocery":false,"fastfood":false},"relations":["Imam Khomeini","Khayyam"]},{"en":"Khayyam","fa":"خیام","lines":[1],"lat":35.673073,"lng":51.416568,"address":"خیابان خیام شمالی ، پایین تر از چهارراه گلوبندک ، جنب امامزاده","disabled":false,"fac":{"atm":false,"wc":false,"coffee":false,"grocery":false,"fastfood":false},"relations":["Panzdah-e Khordad","Meydan-e Mohammadiyeh"]},{"en":"Meydan-e Mohammadiyeh","fa":"میدان محمدیه","lines":[1,7],"lat":35.667753,"lng":51.415488,"address":"میدان محمدیه(اعدام) ، تقاطع خیابان خیام و مولوی","disabled":false,"fac":{"atm":false,"wc":false,"coffee":false,"grocery":false,"fastfood":false},"relations":["Khayyam","Mahdiyeh","Mowlavi","Shoush"]},{"en":"Shoush","fa":"شوش","lines":[1],"lat":35.65754,"lng":51.414154,"address":"تقاطع خیابان های شوش و خیام","disabled":false,"fac":{"atm":false,"wc":false,"coffee":false,"grocery":false,"fastfood":false},"relations":["Meydan-e Mohammadiyeh","Payaneh Jonoub(Jonoub Terminal)"]},{"en":"Payaneh Jonoub(Jonoub Terminal)","fa":"پایانه جنوبی","lines":[1],"lat":35.650688,"lng":51.416289,"address":"خیابان عباسی ، ضلع شمال غربی پایانه جنوب","disabled":false,"fac":{"atm":false,"wc":false,"coffee":false,"grocery":false,"fastfood":false},"relations":["Shoush","Shahid Bokharaei"]},{"en":"Shahid Bokharaei","fa":"شهید بخارایی","lines":[1],"lat":35.640609,"lng":51.414787,"address":"خیابان شهید رجایی ، خیابان ابریشم ، 100متری شهید همدانی","disabled":false,"fac":{"atm":false,"wc":true,"coffee":false,"grocery":false,"fastfood":false},"relations":["Payaneh Jonoub(Jonoub Terminal)","Aliabad"]},{"en":"Aliabad","fa":"علی‌آباد","lines":[1],"lat":35.629256,"lng":51.416203,"address":"جاده قدیم قم- سه راه پالایشگاه - خیابان شهید گلشنی","disabled":false,"fac":{"atm":false,"wc":true,"coffee":false,"grocery":false,"fastfood":false},"relations":["Shahid Bokharaei","Javanmard-e Ghassab"]},{"en":"Javanmard-e Ghassab","fa":"جوانمرد قصاب","lines":[1],"lat":35.609764,"lng":51.420141,"address":"بلوار شهید دستواره جنوبی - بین میدان مادر و نماز","disabled":false,"fac":{"atm":false,"wc":true,"coffee":false,"grocery":false,"fastfood":false},"relations":["Aliabad","Shahr-e Rey"]},{"en":"Shahr-e Rey","fa":"شهر ری","lines":[1],"lat":35.594672,"lng":51.422287,"address":"شهر ری ، میدان فرمانداری ، خیابان مدرس","disabled":false,"fac":{"atm":false,"wc":true,"coffee":false,"grocery":false,"fastfood":false},"relations":["Javanmard-e Ghassab","Palayeshgah"]},{"en":"Palayeshgah","fa":"پالایشگاه","lines":[1],"lat":null,"lng":null,"address":"","disabled":false,"fac":{"atm":false,"wc":false,"coffee":false,"grocery":false,"fastfood":false},"relations":["Shahr-e Rey","Shahed - BagherShahr"]},{"en":"Shahed - BagherShahr","fa":"شاهد - باقرشهر","lines":[1],"lat":35.546998,"lng":51.382606,"address":"اتوبان شهید کاظمی، روبه روی درب شمالی بهشت زهرا","disabled":false,"fac":{"atm":false,"wc":false,"coffee":false,"grocery":false,"fastfood":false},"relations":["Palayeshgah","Namayeshgah-e Shahr-e Aftab","Holy Shrine of Imam Khomeini"]},{"en":"Namayeshgah-e Shahr-e Aftab","fa":"نمایشگاه شهر آفتاب","lines":[1],"lat":35.539811,"lng":51.349032,"address":"شهر آفتاب","disabled":false,"fac":{"atm":false,"wc":false,"coffee":false,"grocery":false,"fastfood":false},"relations":["Shahed - BagherShahr","Vavan"]},{"en":"Vavan","fa":"واوان","lines":[1],"lat":null,"lng":null,"address":"","disabled":true,"fac":{"atm":false,"wc":false,"coffee":false,"grocery":false,"fastfood":false},"relations":["Namayeshgah-e Shahr-e Aftab","Emam Khomeini Airport"]},{"en":"Emam Khomeini Airport","fa":"فرودگاه امام خمینی","lines":[1],"lat":null,"lng":null,"address":"","disabled":false,"fac":{"atm":false,"wc":false,"coffee":false,"grocery":false,"fastfood":false},"relations":["Vavan","Shahr-e Parand"]},{"en":"Shahr-e Parand","fa":"شهر پرند","lines":[1],"lat":null,"lng":null,"address":"","disabled":true,"fac":{"atm":false,"wc":false,"coffee":false,"grocery":false,"fastfood":false},"relations":["Emam Khomeini Airport"]},{"en":"Holy Shrine of Imam Khomeini","fa":"حرم مطهر امام خمینی","lines":[1],"lat":35.545077,"lng":51.373036,"address":"ضلع شرقی حرم امام خمینی - بلوار اصلی بهشت زهرا","disabled":false,"fac":{"atm":false,"wc":false,"coffee":false,"grocery":false,"fastfood":false},"relations":["Shahed - BagherShahr","Kahrizak"]},{"en":"Kahrizak","fa":"کهریزک","lines":[1],"lat":35.521574,"lng":51.369292,"address":"جاده قدیم قم - بعداز درب اصلی بهشت زهرا (س) - جنب پارک لاله","disabled":false,"fac":{"atm":false,"wc":false,"coffee":false,"grocery":false,"fastfood":false},"relations":["Holy Shrine of Imam Khomeini"]},{"en":"Farhangsara","fa":"فرهنگسرا","lines":[2],"lat":35.729687,"lng":51.546757,"address":"تهرانپارس، اول خیابان درختی ، روبه روی فرهنگسرای اشراق","disabled":false,"fac":{"atm":false,"wc":false,"coffee":false,"grocery":false,"fastfood":false},"relations":["Tehranpars"]},{"en":"Tehranpars","fa":"تهرانپارس","lines":[2],"lat":35.7316491,"lng":51.5285321,"address":"بزرگراه رسالت بعد از چهارراه تیرانداز نبش اخوت","disabled":false,"fac":{"atm":false,"wc":false,"coffee":false,"grocery":false,"fastfood":false},"relations":["Farhangsara","Shahid Bagheri"]},{"en":"Shahid Bagheri","fa":"شهید باقری","lines":[2],"lat":35.733397,"lng":51.516856,"address":"تقاطع بزرگراه رسالت و شهید باقری","disabled":false,"fac":{"atm":false,"wc":false,"coffee":false,"grocery":false,"fastfood":false},"relations":["Tehranpars","Daneshgah-e Elm va Sanat"]},{"en":"Daneshgah-e Elm va Sanat","fa":"دانشگاه علم و صنعت","lines":[2],"lat":35.734425,"lng":51.504786,"address":"بزرگراه رسالت، چهار راه دردشت","disabled":false,"fac":{"atm":false,"wc":true,"coffee":false,"grocery":false,"fastfood":false},"relations":["Shahid Bagheri","Sarsabz"]},{"en":"Sarsabz","fa":"سرسبز","lines":[2],"lat":35.73547,"lng":51.494873,"address":"بزگراه رسالت، چهارراه شهید آیت","disabled":false,"fac":{"atm":false,"wc":false,"coffee":false,"grocery":false,"fastfood":false},"relations":["Daneshgah-e Elm va Sanat","Janbazan"]},{"en":"Janbazan","fa":"جانبازان","lines":[2],"lat":35.733088,"lng":51.484081,"address":"خیابان شهید مدنی، بالاتر از خیابان گلبرگ","disabled":false,"fac":{"atm":false,"wc":false,"coffee":false,"grocery":false,"fastfood":false},"relations":["Sarsabz","Fadak"]},{"en":"Fadak","fa":"فدک","lines":[2],"lat":35.7264805,"lng":51.4756353,"address":"خیابان شهید مدنی، روبروی ساختمان های مسکونی دادگستری","disabled":false,"fac":{"atm":false,"wc":false,"coffee":false,"grocery":false,"fastfood":false},"relations":["Janbazan","Sabalan"]},{"en":"Sabalan","fa":"سبلان","lines":[2],"lat":35.71826,"lng":51.464531,"address":"تقاطع خیابان های شهید مدنی و سبلان","disabled":false,"fac":{"atm":false,"wc":false,"coffee":false,"grocery":false,"fastfood":false},"relations":["Fadak","Shahid Madani"]},{"en":"Shahid Madani","fa":"شهید مدنی","lines":[2],"lat":35.70913,"lng":51.453459,"address":"خیابان شهید مدنی، بالاتر از بیمارستان امام حسین (ع)","disabled":false,"fac":{"atm":false,"wc":false,"coffee":false,"grocery":false,"fastfood":false},"relations":["Sabalan","Imam Hussein"]},{"en":"Imam Hussein","fa":"امام حسین","lines":[2,6],"lat":35.702188,"lng":51.445702,"address":"میدان امام حسین (ع) - تقاطع خیابان انقلاب اسلامی و شهید مدنی","disabled":false,"fac":{"atm":false,"wc":false,"coffee":false,"grocery":false,"fastfood":false},"relations":["Shahid Madani","Sarbaz","Meydan-e Shohada","Darvazeh Shemiran"]},{"en":"Darvazeh Shemiran","fa":"دروازه شمیران","lines":[2,4],"lat":35.699338,"lng":51.437709,"address":"خیابان بهارستان، میدان ابن سینا","disabled":false,"fac":{"atm":false,"wc":false,"coffee":false,"grocery":false,"fastfood":false},"relations":["Imam Hussein","Meydan-e Shohada","Darvazeh Dolat","Baharistan"]},{"en":"Baharistan","fa":"بهارستان","lines":[2],"lat":35.692263,"lng":51.432946,"address":"خیابان بهارستان، جنب ساختمان وزارت فرهنگ و ارشاد اسلامی","disabled":false,"fac":{"atm":false,"wc":false,"coffee":false,"grocery":false,"fastfood":false},"relations":["Darvazeh Shemiran","Mellat"]},{"en":"Mellat","fa":"ملت","lines":[2],"lat":35.6889986,"lng":51.4277635,"address":"خیابان اکباتان، سه راهی ملت - اکباتان","disabled":false,"fac":{"atm":false,"wc":false,"coffee":false,"grocery":false,"fastfood":false},"relations":["Baharistan","Imam Khomeini"]},{"en":"Hasan Abad","fa":"حسن آباد","lines":[2],"lat":35.6863779,"lng":51.4088914,"address":"میدان حسن آباد","disabled":false,"fac":{"atm":false,"wc":false,"coffee":false,"grocery":false,"fastfood":false},"relations":["Imam Khomeini","Daneshgah-e Imam Ali"]},{"en":"Daneshgah-e Imam Ali","fa":"دانشگاه امام علی","lines":[2],"lat":35.6874007,"lng":51.3990645,"address":"خیابان امام خمینی (ره)، روبروی مجلس","disabled":false,"fac":{"atm":false,"wc":false,"coffee":false,"grocery":false,"fastfood":false},"relations":["Hasan Abad","Meydan-e Horr"]},{"en":"Meydan-e Horr","fa":"میدان حر","lines":[2],"lat":35.691008,"lng":51.3884,"address":"خیابان کارگر جنوبی، تقاطع پاستور و دانشگاه جنگ","disabled":false,"fac":{"atm":false,"wc":false,"coffee":false,"grocery":false,"fastfood":false},"relations":["Daneshgah-e Imam Ali","Shahid Navab-e Safavi"]},{"en":"Shahid Navab-e Safavi","fa":"شهید نواب صفوی","lines":[2,7],"lat":35.69526,"lng":51.378229,"address":"تقاطع بزرگراه شهید نواب صفوی و خیابان آذربایجان","disabled":false,"fac":{"atm":false,"wc":false,"coffee":false,"grocery":false,"fastfood":false},"relations":["Meydan-e Horr","Towhid","Roudaki","Shademan"]},{"en":"Shademan","fa":"شادمان","lines":[2,4],"lat":35.700627,"lng":51.363809,"address":"تقاطع خیابان های آزادی و آذربایجان","disabled":false,"fac":{"atm":false,"wc":false,"coffee":false,"grocery":false,"fastfood":false},"relations":["Shahid Navab-e Safavi","Towhid","Doctor Habibollah","Daneshgah-e Sharif"]},{"en":"Daneshgah-e Sharif","fa":"دانشگاه شریف","lines":[2],"lat":35.70575,"lng":51.353638,"address":"خیابان حبیب الهی - شهید تیموری","disabled":false,"fac":{"atm":false,"wc":false,"coffee":false,"grocery":false,"fastfood":false},"relations":["Shademan","Tarasht"]},{"en":"Tarasht","fa":"طرشت","lines":[2],"lat":35.716134,"lng":51.34351,"address":"خیابان محمدعلی جناح، بلوار شهید گلاب، بلوار شهید چوب تراش","disabled":false,"fac":{"atm":false,"wc":false,"coffee":false,"grocery":false,"fastfood":false},"relations":["Daneshgah-e Sharif","Tehran (Sadeghiyeh)"]},{"en":"Tehran (Sadeghiyeh)","fa":"تهران (صادقیه)","lines":[2,5],"lat":35.717598,"lng":51.330979,"address":"بزرگراه محمد علی جناح، خیابان سازمان آب","disabled":false,"fac":{"atm":false,"wc":true,"coffee":false,"grocery":false,"fastfood":false},"relations":["Tarasht","Eram-e Sabz"]},{"en":"Qa'em","fa":"قائم","lines":[3],"lat":35.799759,"lng":51.521684,"address":"بلوار نیروی هوایی، میدان اول شهرک","disabled":false,"fac":{"atm":false,"wc":false,"coffee":false,"grocery":false,"fastfood":false},"relations":["Shahid Mahallati"]},{"en":"Shahid Mahallati","fa":"شهید محلاتی","lines":[3],"lat":35.797925,"lng":51.508169,"address":"بزرگراه لشگرک - تقاطع بلوار ارتش - ابتدای شهرک شهید محلاتی","disabled":false,"fac":{"atm":false,"wc":false,"coffee":false,"grocery":false,"fastfood":false},"relations":["Qa'em","Aghdasiyeh"]},{"en":"Aghdasiyeh","fa":"اقدسیه","lines":[3],"lat":null,"lng":null,"address":"","disabled":false,"fac":{"atm":false,"wc":false,"coffee":false,"grocery":false,"fastfood":false},"relations":["Shahid Mahallati","Nobonyad"]},{"en":"Nobonyad","fa":"نوبنیاد","lines":[3],"lat":35.790987,"lng":51.478029,"address":"نوبنیاد، ابتدای اقدسیه","disabled":false,"fac":{"atm":false,"wc":false,"coffee":false,"grocery":false,"fastfood":false},"relations":["Aghdasiyeh","Hoseinabad"]},{"en":"Hoseinabad","fa":"حسین‌آباد","lines":[3],"lat":35.779428,"lng":51.47852,"address":"تقاطع خیابان مغان و بزرگراه شهید صیاد شیرازی","disabled":false,"fac":{"atm":false,"wc":false,"coffee":false,"grocery":false,"fastfood":false},"relations":["Nobonyad","Meydan-e Heravi"]},{"en":"Meydan-e Heravi","fa":"میدان هروی","lines":[3],"lat":35.771831,"lng":51.473219,"address":"اتوبان صیاد شیرازی٬ بالاتر از خیابان موسوی","disabled":false,"fac":{"atm":false,"wc":false,"coffee":false,"grocery":false,"fastfood":false},"relations":["Hoseinabad","Shahid Zeynoddin"]},{"en":"Shahid Zeynoddin","fa":"شهید زین‌الدین","lines":[3],"lat":35.7595603,"lng":51.4659032,"address":"بزرگراه صیاد شیرازی، تقاطع بزرگراه شهید زین‌الدین","disabled":false,"fac":{"atm":false,"wc":false,"coffee":false,"grocery":false,"fastfood":false},"relations":["Meydan-e Heravi","Khajeh Abdollah-e Ansari"]},{"en":"Khajeh Abdollah-e Ansari","fa":"خواجه عبدالله انصاری","lines":[3],"lat":35.743739,"lng":51.462922,"address":"بلوار خواجه عبدالله انصاری","disabled":false,"fac":{"atm":false,"wc":false,"coffee":false,"grocery":false,"fastfood":false},"relations":["Shahid Zeynoddin","Shahid Sayyad Shirazi"]},{"en":"Shahid Sayyad Shirazi","fa":"شهید صیاد شیرازی","lines":[3],"lat":35.735349,"lng":51.458594,"address":"تفاطع بزگراه صیاد شیرازی و مسیل باختر","disabled":false,"fac":{"atm":false,"wc":false,"coffee":false,"grocery":false,"fastfood":false},"relations":["Khajeh Abdollah-e Ansari","Shahid Ghodousi"]},{"en":"Shahid Ghodousi","fa":"شهید قدوسی","lines":[3],"lat":35.731553,"lng":51.4445,"address":"\tخیابان شریعتی - تقاطع خیابان شهید بهشتی","disabled":false,"fac":{"atm":false,"wc":false,"coffee":false,"grocery":false,"fastfood":false},"relations":["Shahid Sayyad Shirazi","Sohrevardi"]},{"en":"Sohrevardi","fa":"سهروردی","lines":[3],"lat":35.731066,"lng":51.435852,"address":"خیابان عباس آباد، روبروی بلوار یوسفی","disabled":false,"fac":{"atm":false,"wc":false,"coffee":false,"grocery":false,"fastfood":false},"relations":["Shahid Ghodousi","Shahid Beheshti"]},{"en":"Mirza-ye Shirazi","fa":"میرزا شیرازی","lines":[3],"lat":35.728365,"lng":51.417448,"address":"خیابان بهشتی، مابین میرزای شیرازی و قائم مقام فرهانی","disabled":false,"fac":{"atm":false,"wc":false,"coffee":false,"grocery":false,"fastfood":false},"relations":["Shahid Beheshti","Meydan-e Jahad"]},{"en":"Meydan-e Jahad","fa":"میدان جهاد","lines":[3],"lat":35.721672,"lng":51.408803,"address":"خیابان ولیعصر، تقاطع خیابان دکتر فاطمی","disabled":false,"fac":{"atm":false,"wc":false,"coffee":false,"grocery":false,"fastfood":false},"relations":["Mirza-ye Shirazi","Meydan-e Hazrat Vali Asr"]},{"en":"Teatr-e Shahr","fa":"تئاتر شهر","lines":[3,4],"lat":35.700954,"lng":51.405831,"address":"خیابان انقلاب اسلامی، چهارراه ولیعصر(عج)","disabled":false,"fac":{"atm":false,"wc":false,"coffee":true,"grocery":true,"fastfood":true},"relations":["Meydan-e Hazrat Vali Asr","Ferdowsi","Meydan-e Enghelab-e Eslami","Moniriyeh"]},{"en":"Moniriyeh","fa":"منیریه","lines":[3],"lat":35.681087,"lng":51.401594,"address":"خیابان ولیعصر(عج) میدان منیریه","disabled":false,"fac":{"atm":false,"wc":false,"coffee":false,"grocery":false,"fastfood":false},"relations":["Teatr-e Shahr","Mahdiyeh"]},{"en":"Mahdiyeh","fa":"مهدیه","lines":[3,7],"lat":null,"lng":null,"address":"","disabled":false,"fac":{"atm":false,"wc":false,"coffee":false,"grocery":false,"fastfood":false},"relations":["Moniriyeh","Meydan-e Mohammadiyeh","Helal Ahmar","Rahahan"]},{"en":"Rahahan","fa":"راه آهن","lines":[3],"lat":35.6595573,"lng":51.3984659,"address":"میدان راه آهن","disabled":false,"fac":{"atm":false,"wc":false,"coffee":false,"grocery":false,"fastfood":false},"relations":["Mahdiyeh","Javadiyeh"]},{"en":"Javadiyeh","fa":"جوادیه","lines":[3],"lat":35.659075,"lng":51.388215,"address":"حد فاصل پل جوادیه و میدان رباط کریم","disabled":false,"fac":{"atm":false,"wc":false,"coffee":false,"grocery":false,"fastfood":false},"relations":["Rahahan","Zamzam"]},{"en":"Zamzam","fa":"زمزم","lines":[3],"lat":35.6525844,"lng":51.3733202,"address":"بزرگراه شهید چراغی","disabled":false,"fac":{"atm":false,"wc":false,"coffee":false,"grocery":false,"fastfood":false},"relations":["Javadiyeh","Shahrak-e Shariaty"]},{"en":"Shahrak-e Shariaty","fa":"شهرک شریعتی","lines":[3],"lat":35.6435696,"lng":51.3677387,"address":"بزرگراه شهید چراغی، جوانه","disabled":false,"fac":{"atm":false,"wc":false,"coffee":false,"grocery":false,"fastfood":false},"relations":["Zamzam","Abdol Abad"]},{"en":"Abdol Abad","fa":"عبدل آباد","lines":[3],"lat":35.638159,"lng":51.359773,"address":"بزرگراه شهید چراغی،ابتدای خیابان ورزش","disabled":false,"fac":{"atm":false,"wc":false,"coffee":false,"grocery":false,"fastfood":false},"relations":["Shahrak-e Shariaty","Nemat Abad"]},{"en":"Nemat Abad","fa":"نعمت آباد","lines":[3],"lat":35.63392,"lng":51.34703,"address":" بزرگراه سعیدی ، روبروی خیابان سهیل","disabled":false,"fac":{"atm":false,"wc":false,"coffee":false,"grocery":false,"fastfood":false},"relations":["Abdol Abad","Azadegan"]},{"en":"Azadegan","fa":"آزادگان","lines":[3],"lat":35.627216,"lng":51.335533,"address":"بزرگراه سعیدی، نرسیده به بزرگراه آزادگان ابتدای شهید حیدری","disabled":false,"fac":{"atm":false,"wc":false,"coffee":false,"grocery":false,"fastfood":false},"relations":["Nemat Abad"]},{"en":"Shahid Kolahdooz","fa":"شهید کلاهدوز","lines":[4],"lat":35.698954,"lng":51.498563,"address":"ابتدای بزرگراه شهید دوران،بالاتر از بانک سپه","disabled":false,"fac":{"atm":false,"wc":false,"coffee":false,"grocery":false,"fastfood":false},"relations":["Niroohavaii"]},{"en":"Niroohavaii","fa":"نیروهوایی","lines":[4],"lat":35.6926988,"lng":51.4886226,"address":"خیابان پیروزی- بین خیابانهای چهارم و پنجم نیرو هوایی","disabled":false,"fac":{"atm":false,"wc":false,"coffee":false,"grocery":false,"fastfood":false},"relations":["Shahid Kolahdooz","Nobard"]},{"en":"Nabard","fa":"نبرد","lines":[4],"lat":35.6913253,"lng":51.4777301,"address":"خیابان پیروزی ، چهار راه کوکاکولا ، جنب مجتمع تجاری کسا","disabled":false,"fac":{"atm":false,"wc":false,"coffee":false,"grocery":false,"fastfood":false},"relations":["Niroohavaii","Piroozi"]},{"en":"Piroozi","fa":"پیروزی","lines":[4],"lat":35.691356,"lng":51.46775,"address":"خیابان پیروزی –قبل از خیابان شهید حسن پورمند","disabled":false,"fac":{"atm":false,"wc":false,"coffee":false,"grocery":false,"fastfood":false},"relations":["Nobard","Ebn-e Sina"]},{"en":"Ebn-e Sina","fa":"ابن سینا","lines":[4],"lat":35.6907927,"lng":51.4579435,"address":"خیابان پیروزی ،چهارصد دستگاه( تقاطع اتوبان امام علی (ع) و پیروزی)","disabled":false,"fac":{"atm":false,"wc":false,"coffee":false,"grocery":false,"fastfood":false},"relations":["Piroozi","Meydan-e Shohada"]},{"en":"Ferdowsi","fa":"فردوسی","lines":[4],"lat":35.701255,"lng":51.418569,"address":"میدان فردوسی","disabled":false,"fac":{"atm":false,"wc":false,"coffee":false,"grocery":false,"fastfood":false},"relations":["Darvazeh Dolat","Teatr-e Shahr"]},{"en":"Meydan-e Enghelab-e Eslami","fa":"میدان انقلاب اسلامی","lines":[4],"lat":35.701255,"lng":51.392176,"address":"میدان انقلاب اسلامی،ابتدای خیابان آزادی، کوچه شهید جنتی","disabled":false,"fac":{"atm":true,"wc":false,"coffee":true,"grocery":false,"fastfood":false},"relations":["Teatr-e Shahr","Towhid"]},{"en":"Towhid","fa":"توحید","lines":[4,7],"lat":35.700767,"lng":51.378572,"address":"خیابان آزادی - شمال شرقی تقاطع خیابان آزادی و شهید نواب صفوی","disabled":false,"fac":{"atm":false,"wc":false,"coffee":false,"grocery":false,"fastfood":false},"relations":["Meydan-e Enghelab-e Eslami","Modafean-e Salamat","Shahid Navab-e Safavi","Shademan"]},{"en":"Doctor Habibollah","fa":"دکتر حبیب‌الله","lines":[4],"lat":35.700653,"lng":51.356079,"address":"خیابان آزادی - نرسیده به خیابان دکتر حبیب اله","disabled":false,"fac":{"atm":false,"wc":false,"coffee":false,"grocery":false,"fastfood":false},"relations":["Shademan","Ostad Mo'in"]},{"en":"Ostad Mo'in","fa":"استاد معین","lines":[4],"lat":35.700131,"lng":51.34461,"address":"خیابان آزادی- قبل از میدان آزادی - تقاطع خیابان نور بخش","disabled":false,"fac":{"atm":false,"wc":false,"coffee":false,"grocery":false,"fastfood":false},"relations":["Doctor Habibollah","Meydan-e Azadi"]},{"en":"Meydan-e Azadi","fa":"میدان آزادی","lines":[4],"lat":35.700802,"lng":51.332492,"address":"میدان آزادی - ابتدای بزرگراه شهید برادران رحمانی","disabled":false,"fac":{"atm":false,"wc":false,"coffee":false,"grocery":false,"fastfood":false},"relations":["Ostad Mo'in","Bimeh"]},{"en":"Bimeh","fa":"بیمه","lines":[4],"lat":35.699546,"lng":51.32036,"address":"بزرگراه شهید لشگری، ابتدای بیمه","disabled":false,"fac":{"atm":true,"wc":false,"coffee":true,"grocery":false,"fastfood":false},"relations":["Meydan-e Azadi","Shahrak-e Ekbatan","Mehrabad Airport Terminal 1&2"]},{"en":"Mehrabad Airport Terminal 1&2","fa":"پایانه ۱ و ۲ فرودگاه مهرآباد","lines":[4],"lat":35.690689,"lng":51.3196823,"address":"میدان آزادی، پایانه ۲ فرودگاه مهرآباد","disabled":false,"fac":{"atm":false,"wc":false,"coffee":false,"grocery":false,"fastfood":false},"relations":["Bimeh","Mehrabad Airport Terminal 4&6"]},{"en":"Mehrabad Airport Terminal 4&6","fa":"پایانه ۴ و ۶ فرودگاه مهرآباد","lines":[4],"lat":35.6886266,"lng":51.3271795,"address":"میدان آزادی، پایانه ۶ فرودگاه مهرآباد","disabled":false,"fac":{"atm":false,"wc":false,"coffee":false,"grocery":false,"fastfood":false},"relations":["Mehrabad Airport Terminal 1&2"]},{"en":"Shahrak-e Ekbatan","fa":"شهرک اکباتان","lines":[4],"lat":35.705557400000004,"lng":51.3074478,"address":"فاز دو شهرک اکباتان- روبروی بلوک 13","disabled":false,"fac":{"atm":false,"wc":false,"coffee":false,"grocery":false,"fastfood":false},"relations":["Bimeh","Eram-e Sabz"]},{"en":"Allameh Jafari","fa":"علامه جعفری","lines":[4],"lat":null,"lng":null,"address":"","disabled":false,"fac":{"atm":true,"wc":false,"coffee":false,"grocery":false,"fastfood":false},"relations":["Eram-e Sabz"]},{"en":"Chaharbagh","fa":"چهارباغ","lines":[4],"lat":null,"lng":null,"address":"","disabled":false,"fac":{"atm":false,"wc":false,"coffee":false,"grocery":false,"fastfood":false},"relations":["Ayatollah Kashani"]},{"en":"Eram-e Sabz","fa":"ارم سبز","lines":[4,5],"lat":35.717476,"lng":51.301979,"address":"ارم سبز","disabled":false,"fac":{"atm":true,"wc":true,"coffee":true,"grocery":true,"fastfood":true},"relations":["Tehran (Sadeghiyeh)","Varzeshgah-e Azadi","Allameh Jafari","Shahrak-e Ekbatan"]},{"en":"Varzeshgah-e Azadi","fa":"ورزشگاه آزادی","lines":[5],"lat":35.716727,"lng":51.281208,"address":"اتوبان کرج - جنب مجموعه ورزشی آزادی","disabled":false,"fac":{"atm":false,"wc":false,"coffee":false,"grocery":false,"fastfood":false},"relations":["Eram-e Sabz","Chitgar"]},{"en":"Chitgar","fa":"چیتگر","lines":[5],"lat":35.717563,"lng":51.243904,"address":"کیلومتر 8 اتوبان تهران کرج ، روبروی کارخانه بهنوش ، بلوار کوهک","disabled":false,"fac":{"atm":false,"wc":true,"coffee":false,"grocery":false,"fastfood":false},"relations":["Varzeshgah-e Azadi","Iran Khodro"]},{"en":"Iran Khodro","fa":"ایران‌خودرو","lines":[5],"lat":35.725402,"lng":51.196654,"address":"کیلومتر 14 اتوبان تهران کرج ، جنب باشگاه ایران خودرو","disabled":false,"fac":{"atm":false,"wc":true,"coffee":false,"grocery":false,"fastfood":false},"relations":["Chitgar","Vardavard"]},{"en":"Vardavard","fa":"وردآورد","lines":[5],"lat":35.7444768,"lng":51.1509866,"address":"کیلومتر 16 بزرگراه تهران کرج - خیابان دارو پخش","disabled":false,"fac":{"atm":false,"wc":true,"coffee":false,"grocery":false,"fastfood":false},"relations":["Iran Khodro","Garmdareh"]},{"en":"Garmdareh","fa":"گرم‌دره","lines":[5],"lat":35.751002,"lng":51.08193,"address":"کیلومتر ۲۳ بزرگراه تهران-کرج، جنب اردوگاه آموزشی قدس","disabled":false,"fac":{"atm":false,"wc":false,"coffee":false,"grocery":false,"fastfood":false},"relations":["Vardavard","Atmosphere"]},{"en":"Atmosphere","fa":"اتمسفر","lines":[5],"lat":35.7662914,"lng":51.0469759,"address":"کیلومتر 27 جاده مخصوص تهران کرج اتمسفر","disabled":false,"fac":{"atm":false,"wc":true,"coffee":false,"grocery":false,"fastfood":false},"relations":["Garmdareh","Karaj"]},{"en":"Karaj","fa":"کرج","lines":[5],"lat":35.7870098,"lng":51.0026979,"address":"کرج ، پل فردیس ، جنب میدان شهید سلطانی ، ابتدای جاده ملارد","disabled":false,"fac":{"atm":false,"wc":true,"coffee":false,"grocery":false,"fastfood":false},"relations":["Atmosphere","Mohammadshahr"]},{"en":"Mohammadshahr","fa":"محمدشهر","lines":[5],"lat":35.800951,"lng":50.964729,"address":"اتوبان ( تهران - کرج ) جاده محمد شهر","disabled":false,"fac":{"atm":false,"wc":false,"coffee":false,"grocery":false,"fastfood":false},"relations":["Karaj","Golshahr"]},{"en":"Golshahr","fa":"گلشهر","lines":[5],"lat":35.824877,"lng":50.933079,"address":"کرج-45 متری گلشهر- خیابان اختر غربی","disabled":false,"fac":{"atm":true,"wc":true,"coffee":true,"grocery":true,"fastfood":true},"relations":["Mohammadshahr","Shahid Sepahbod Qasem Soleimani"]},{"en":"Shahid Sepahbod Qasem Soleimani","fa":"شهید سپهبد قاسم سلیمانی","lines":[5],"lat":null,"lng":null,"address":"","disabled":true,"fac":{"atm":false,"wc":false,"coffee":false,"grocery":false,"fastfood":false},"relations":["Golshahr"]},{"en":"Haram-e Hazrat-e Abdol Azim","fa":"حرم حضرت عبدالعظیم","lines":[6],"lat":null,"lng":null,"address":"","disabled":true,"fac":{"atm":false,"wc":false,"coffee":false,"grocery":false,"fastfood":false},"relations":["Meydan-e Hazrat-e Abdol Azim"]},{"en":"Meydan-e Hazrat-e Abdol Azim","fa":"میدان حضرت عبدالعظیم","lines":[6],"lat":null,"lng":null,"address":"","disabled":true,"fac":{"atm":false,"wc":false,"coffee":false,"grocery":false,"fastfood":false},"relations":["Haram-e Hazrat-e Abdol Azim","Ebn-e Babviyeh"]},{"en":"Ebn-e Babviyeh","fa":"ابن بابویه","lines":[6],"lat":null,"lng":null,"address":"","disabled":true,"fac":{"atm":false,"wc":false,"coffee":false,"grocery":false,"fastfood":false},"relations":["Meydan-e Hazrat-e Abdol Azim","Cheshmeh Ali"]},{"en":"Cheshmeh Ali","fa":"چشمه علی","lines":[6],"lat":null,"lng":null,"address":"","disabled":true,"fac":{"atm":false,"wc":false,"coffee":false,"grocery":false,"fastfood":false},"relations":["Ebn-e Babviyeh","Shohada-ye Dowlat Abad"]},{"en":"Shohada-ye Dowlat Abad","fa":"شهدای دولت‌آباد","lines":[6],"lat":null,"lng":null,"address":"","disabled":false,"fac":{"atm":false,"wc":false,"coffee":false,"grocery":false,"fastfood":false},"relations":["Cheshmeh Ali","Kiyan Shahr"]},{"en":"Kiyan Shahr","fa":"کیان شهر","lines":[6],"lat":null,"lng":null,"address":"","disabled":false,"fac":{"atm":false,"wc":false,"coffee":false,"grocery":false,"fastfood":false},"relations":["Shohada-ye Dowlat Abad","Be'sat"]},{"en":"Be'sat","fa":"بعثت","lines":[6],"lat":null,"lng":null,"address":"","disabled":false,"fac":{"atm":false,"wc":false,"coffee":false,"grocery":false,"fastfood":false},"relations":["Kiyan Shahr","Shahid Rezaei"]},{"en":"Shahid Rezaei","fa":"شهید رضایی","lines":[6],"lat":null,"lng":null,"address":"","disabled":false,"fac":{"atm":false,"wc":false,"coffee":false,"grocery":false,"fastfood":false},"relations":["Be'sat","Meydan-e Khorasan"]},{"en":"Meydan-e Khorasan","fa":"میدان خراسان","lines":[6],"lat":null,"lng":null,"address":"","disabled":true,"fac":{"atm":false,"wc":false,"coffee":false,"grocery":false,"fastfood":false},"relations":["Shahid Rezaei","Shohada-ye Hefdah-e Shahrivar"]},{"en":"Shohada-ye Hefdah-e Shahrivar","fa":"شهدای هفده شهریور","lines":[6,7],"lat":null,"lng":null,"address":"","disabled":true,"fac":{"atm":false,"wc":false,"coffee":false,"grocery":false,"fastfood":false},"relations":["Meydan-e Khorasan","Amirkabir","Chehel Tan-e Doulab","Meydan-e Ghiyam"]},{"en":"Amirkabir","fa":"امیرکبیر","lines":[6],"lat":null,"lng":null,"address":"","disabled":false,"fac":{"atm":false,"wc":false,"coffee":false,"grocery":false,"fastfood":false},"relations":["Shohada-ye Hefdah-e Shahrivar","Meydan-e Shohada"]},{"en":"Meydan-e Shohada","fa":"میدان شهدا","lines":[4,6],"lat":35.690381,"lng":51.447237,"address":"خیابان پیروزی تقاطع 17 شهریور،نرسیده به میدان شهدا، جنب اداره برق","disabled":false,"fac":{"atm":false,"wc":false,"coffee":false,"grocery":false,"fastfood":false},"relations":["Amirkabir","Ebn-e Sina","Darvazeh Shemiran","Imam Hussein"]},{"en":"Sarbaz","fa":"سرباز","lines":[6],"lat":null,"lng":null,"address":"","disabled":true,"fac":{"atm":false,"wc":false,"coffee":false,"grocery":false,"fastfood":false},"relations":["Imam Hussein","Bahar Shiraz (Khanevadeh Hospital)"]},{"en":"Bahar Shiraz (Khanevadeh Hospital)","fa":"بهار شیراز (بیمارستان خانواده)","lines":[6],"lat":null,"lng":null,"address":"","disabled":true,"fac":{"atm":false,"wc":false,"coffee":false,"grocery":false,"fastfood":false},"relations":["Sarbaz","Shohada-ye Haftom-e Tir"]},{"en":"Shohada-ye Haftom-e Tir","fa":"شهدای هفتم تیر","lines":[1,6],"lat":35.715986,"lng":51.426042,"address":"میدان هفت تیر","disabled":false,"fac":{"atm":false,"wc":false,"coffee":false,"grocery":false,"fastfood":false},"relations":["Bahar Shiraz (Khanevadeh Hospital)","Shahid Nejatollahi","Shahid Mofattah","Ayatollah Taleghani"]},{"en":"Shahid Nejatollahi","fa":"شهید نجات اللهی","lines":[6],"lat":null,"lng":null,"address":"","disabled":true,"fac":{"atm":false,"wc":false,"coffee":false,"grocery":false,"fastfood":false},"relations":["Shohada-ye Haftom-e Tir","Meydan-e Hazrat Vali Asr"]},{"en":"Meydan-e Hazrat Vali Asr","fa":"میدان حضرت ولیعصر","lines":[3,6],"lat":35.7115282,"lng":51.4070255,"address":"خیابان ولیعصر، میدان ولیعصر","disabled":false,"fac":{"atm":false,"wc":false,"coffee":false,"grocery":false,"fastfood":false},"relations":["Shahid Nejatollahi","Meydan-e Jahad","Teatr-e Shahr","Bustan-e Laleh"]},{"en":"Bustan-e Laleh","fa":"بوستان لاله","lines":[6],"lat":null,"lng":null,"address":"","disabled":false,"fac":{"atm":false,"wc":false,"coffee":false,"grocery":false,"fastfood":false},"relations":["Meydan-e Hazrat Vali Asr","Karagar"]},{"en":"Karagar","fa":"کارگر","lines":[6],"lat":null,"lng":null,"address":"","disabled":false,"fac":{"atm":false,"wc":false,"coffee":false,"grocery":false,"fastfood":false},"relations":["Bustan-e Laleh","Daneshgah-e Tarbiat Modarres"]},{"en":"Daneshgah-e Tarbiat Modarres","fa":"دانشگاه تربیت مدرس","lines":[6,7],"lat":null,"lng":null,"address":"","disabled":false,"fac":{"atm":false,"wc":false,"coffee":false,"grocery":false,"fastfood":false},"relations":["Karagar","Boostan-e Goftegou","Modafean-e Salamat","Shahrak-e Azmayesh"]},{"en":"Shahrak-e Azmayesh","fa":"شهرک آزمایش","lines":[6],"lat":null,"lng":null,"address":"","disabled":false,"fac":{"atm":false,"wc":false,"coffee":false,"grocery":false,"fastfood":false},"relations":["Daneshgah-e Tarbiat Modarres","Marzdaran"]},{"en":"Marzdaran","fa":"مرزداران","lines":[6],"lat":null,"lng":null,"address":"","disabled":false,"fac":{"atm":false,"wc":false,"coffee":false,"grocery":false,"fastfood":false},"relations":["Shahrak-e Azmayesh","Yadegar-e Imam"]},{"en":"Yadegar-e Imam","fa":"یادگار امام","lines":[6],"lat":null,"lng":null,"address":"","disabled":false,"fac":{"atm":false,"wc":false,"coffee":false,"grocery":false,"fastfood":false},"relations":["Marzdaran","Shahid Ashrafi Esfahani"]},{"en":"Shahid Ashrafi Esfahani","fa":"شهید اشرفی اصفهانی","lines":[6],"lat":null,"lng":null,"address":"","disabled":false,"fac":{"atm":false,"wc":false,"coffee":false,"grocery":false,"fastfood":false},"relations":["Yadegar-e Imam","Shahid Sattari"]},{"en":"Shahid Sattari","fa":"شهید ستاری","lines":[6],"lat":null,"lng":null,"address":"","disabled":false,"fac":{"atm":false,"wc":false,"coffee":false,"grocery":false,"fastfood":false},"relations":["Shahid Ashrafi Esfahani","Ayatollah Kashani"]},{"en":"Ayatollah Kashani","fa":"آیت‌الله کاشانی","lines":[6],"lat":null,"lng":null,"address":"","disabled":true,"fac":{"atm":false,"wc":false,"coffee":false,"grocery":false,"fastfood":false},"relations":["Shahid Sattari","Shahr-e Ziba","Allameh Jafari","Chaharbagh"]},{"en":"Shahr-e Ziba","fa":"شهر زیبا","lines":[6],"lat":null,"lng":null,"address":"","disabled":true,"fac":{"atm":false,"wc":false,"coffee":false,"grocery":false,"fastfood":false},"relations":["Ayatollah Kashani","Shahran"]},{"en":"Shahran","fa":"شهران","lines":[6],"lat":null,"lng":null,"address":"","disabled":true,"fac":{"atm":false,"wc":false,"coffee":false,"grocery":false,"fastfood":false},"relations":["Shahr-e Ziba","Shohada-ye Kan"]},{"en":"Shohada-ye Kan","fa":"شهدای کن","lines":[6],"lat":null,"lng":null,"address":"","disabled":true,"fac":{"atm":false,"wc":false,"coffee":false,"grocery":false,"fastfood":false},"relations":["Shahran","Kouhsar"]},{"en":"Kouhsar","fa":"کوهسار","lines":[6],"lat":null,"lng":null,"address":"","disabled":true,"fac":{"atm":false,"wc":false,"coffee":false,"grocery":false,"fastfood":false},"relations":["Shohada-ye Kan"]},{"en":"Varzeshgah-e Takhti","fa":"ورزشگاه تختی","lines":[7],"lat":null,"lng":null,"address":"","disabled":true,"fac":{"atm":false,"wc":false,"coffee":false,"grocery":false,"fastfood":false},"relations":["Basij"]},{"en":"Basij","fa":"بسیج","lines":[7],"lat":35.667159,"lng":51.489404,"address":"محدوده بزرگراه بسیج - افسریه","disabled":false,"fac":{"atm":false,"wc":false,"coffee":false,"grocery":false,"fastfood":false},"relations":["Varzeshgah-e Takhti","Ahang"]},{"en":"Ahang","fa":"آهنگ","lines":[7],"lat":null,"lng":null,"address":"","disabled":false,"fac":{"atm":false,"wc":false,"coffee":false,"grocery":false,"fastfood":false},"relations":["Basij","Chehel Tan-e Doulab"]},{"en":"Chehel Tan-e Doulab","fa":"چهل تن دولاب","lines":[7],"lat":null,"lng":null,"address":"","disabled":false,"fac":{"atm":false,"wc":false,"coffee":false,"grocery":false,"fastfood":false},"relations":["Ahang","Shohada-ye Hefdah-e Shahrivar"]},{"en":"Meydan-e Ghiyam","fa":"میدان قیام","lines":[7],"lat":null,"lng":null,"address":"","disabled":false,"fac":{"atm":false,"wc":false,"coffee":false,"grocery":false,"fastfood":false},"relations":["Shohada-ye Hefdah-e Shahrivar","Mowlavi"]},{"en":"Mowlavi","fa":"مولوی","lines":[7],"lat":null,"lng":null,"address":"","disabled":false,"fac":{"atm":false,"wc":false,"coffee":false,"grocery":false,"fastfood":false},"relations":["Meydan-e Ghiyam","Meydan-e Mohammadiyeh"]},{"en":"Helal Ahmar","fa":"هلال احمر","lines":[7],"lat":null,"lng":null,"address":"","disabled":false,"fac":{"atm":false,"wc":false,"coffee":false,"grocery":false,"fastfood":false},"relations":["Mahdiyeh","Beryanak"]},{"en":"Beryanak","fa":"بریانک","lines":[7],"lat":null,"lng":null,"address":"","disabled":false,"fac":{"atm":false,"wc":false,"coffee":false,"grocery":false,"fastfood":false},"relations":["Helal Ahmar","Kamil"]},{"en":"Komeyl","fa":"کمیل","lines":[7],"lat":35.682491,"lng":51.380143,"address":"محدوده بزرگراه شهیدنواب صفوی با جنوب خیابان کمیل","disabled":false,"fac":{"atm":false,"wc":false,"coffee":false,"grocery":false,"fastfood":false},"relations":["Beryanak","Roudaki"]},{"en":"Roudaki","fa":"رودکی","lines":[7],"lat":null,"lng":null,"address":"","disabled":false,"fac":{"atm":false,"wc":false,"coffee":false,"grocery":false,"fastfood":false},"relations":["Kamil","Shahid Navab-e Safavi"]},{"en":"Modafean-e Salamat","fa":"مدافعان سلامت","lines":[7],"lat":null,"lng":null,"address":"","disabled":false,"fac":{"atm":false,"wc":false,"coffee":false,"grocery":false,"fastfood":false},"relations":["Towhid","Daneshgah-e Tarbiat Modarres"]},{"en":"Boostan-e Goftegou","fa":"بوستان گفتگو","lines":[7],"lat":null,"lng":null,"address":"","disabled":false,"fac":{"atm":false,"wc":false,"coffee":false,"grocery":false,"fastfood":false},"relations":["Daneshgah-e Tarbiat Modarres","Milad Tower"]},{"en":"Milad Tower","fa":"برج میلاد","lines":[7],"lat":null,"lng":null,"address":"","disabled":false,"fac":{"atm":false,"wc":false,"coffee":false,"grocery":false,"fastfood":false},"relations":["Boostan-e Goftegou","Meydan-e San'at"]},{"en":"Meydan-e San'at","fa":"میدان صنعت","lines":[7],"lat":35.754386,"lng":51.367808,"address":"محدوده ضلع شمالی میدان صنعت","disabled":false,"fac":{"atm":false,"wc":false,"coffee":false,"grocery":false,"fastfood":false},"relations":["Milad Tower","Shahid Dadman"]},{"en":"Shahid Dadman","fa":"شهید دادمان","lines":[7],"lat":null,"lng":null,"address":"","disabled":false,"fac":{"atm":false,"wc":false,"coffee":false,"grocery":false,"fastfood":false},"relations":["Meydan-e San'at","Meydan-e Ketab"]},{"en":"Meydan-e Ketab","fa":"میدان کتاب","lines":[7],"lat":null,"lng":null,"address":"","disabled":false,"fac":{"atm":false,"wc":false,"coffee":false,"grocery":false,"fastfood":false},"relations":["Shahid Dadman"]}]};
+const METRO_LINES = METRO_DATA.lines;
+window.METRO_DATA = METRO_DATA;
 const LINE_NAMES_EN = {1:"Line 1",2:"Line 2",3:"Line 3",4:"Line 4",5:"Line 5",6:"Line 6",7:"Line 7"};
 
 const $ = id => document.getElementById(id);
@@ -814,6 +1062,419 @@ function frame(ts){
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
+
+// Bridge for the dashboard sections on this page: start the game on a given line.
+window.startTehranMetroGame = function(i){
+  G.lineIdx = i;
+  localStorage.setItem("metroRunner.lastLine", String(i));
+  buildLineButtons();
+  startGame();
+  const el = document.getElementById("gameStation");
+  if(el && el.scrollIntoView) el.scrollIntoView({behavior: "smooth", block: "center"});
+};
+</script>
+<script>
+(function(){
+"use strict";
+const DATA = (typeof METRO_DATA !== "undefined" && METRO_DATA) || window.METRO_DATA || {lines:[], stations:[]};
+const LINES = DATA.lines || [];
+const STATIONS = DATA.stations || [];
+const byEn = {};
+STATIONS.forEach(s => { byEn[s.en] = s; });
+const lineById = id => LINES.find(l => l.id === +id) || LINES[0];
+const lineIdxById = id => Math.max(0, LINES.findIndex(l => l.id === +id));
+const faD = n => Math.round(n).toLocaleString("fa-IR");
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const $id = id => document.getElementById(id);
+const FAC_LABELS = {atm:"🏧 خودپرداز", wc:"🚻 سرویس", coffee:"☕ کافی‌شاپ", grocery:"🛒 فروشگاه", fastfood:"🍔 فست‌فود"};
+
+function toast(msg){
+  const t = $id("toastD"); if(!t) return;
+  t.textContent = msg; t.style.display = "block";
+  clearTimeout(t._h); t._h = setTimeout(()=>{ t.style.display = "none"; }, 3200);
+}
+
+/* ---- ticker ---- */
+(function buildTicker(){
+  const txt = LINES.map(l => {
+    const f = l.stations[0], la = l.stations[l.stations.length-1];
+    return `خط ${l.id}: ${f.fa} ← ${la.fa} · ${faD(l.stations.length)} ایستگاه`;
+  }).join("   •••   ") + "   •••   سفر خوبی داشته باشید   •••   Tehran Metro — Mind the doors";
+  const one = `<span>${esc(txt)}&nbsp;&nbsp;</span>`;
+  const track = $id("tickerTrack");
+  if(track) track.innerHTML = one + one;
+})();
+
+/* ---- header line strip (width ∝ station count) ---- */
+(function buildStrip(){
+  const el = $id("lineStrip"); if(!el) return;
+  el.innerHTML = LINES.map(l =>
+    `<i style="flex-grow:${l.stations.length};background:${l.color}" title="${esc(l.nameFa)} — ${esc(faD(l.stations.length))} ایستگاه"></i>`).join("");
+})();
+
+/* ---- departure board (pseudo-live countdowns) ---- */
+function renderDepartures(){
+  const el = $id("depRows"); if(!el) return;
+  const nowMin = Math.floor(Date.now() / 60000);
+  const intervals = [6,5,7,6,9,8,7];
+  el.innerHTML = LINES.map((l, i) => {
+    const iv = intervals[i] || 7;
+    let rem = iv - ((nowMin + i * 2) % iv);
+    if(rem === 0) rem = iv;
+    const f = l.stations[0], la = l.stations[l.stations.length-1];
+    return `<div class="depRow"><span class="depChip" style="background:${l.color}">${l.id}</span><span>${esc(f.fa)} ← ${esc(la.fa)}</span><span class="when">قطار بعدی: ${faD(rem)} دقیقه</span></div>`;
+  }).join("");
+}
+renderDepartures();
+setInterval(renderDepartures, 20000);
+
+/* ---- journey rail ---- */
+(function initRail(){
+  const btns = Array.prototype.slice.call(document.querySelectorAll("#journeyRail button"));
+  btns.forEach(b => b.addEventListener("click", () => {
+    const t = document.getElementById(b.dataset.target);
+    if(t && t.scrollIntoView) t.scrollIntoView({behavior:"smooth"});
+  }));
+  if(typeof IntersectionObserver === "undefined") return;
+  const io = new IntersectionObserver(entries => {
+    entries.forEach(en => {
+      if(en.isIntersecting){
+        btns.forEach(b => b.classList.toggle("active", b.dataset.target === en.target.id));
+      }
+    });
+  }, {rootMargin: "-42% 0px -52% 0px"});
+  document.querySelectorAll("section.station").forEach(s => io.observe(s));
+})();
+
+/* ---- stats tiles with count-up ---- */
+function buildTiles(){
+  const memberships = LINES.reduce((a,l) => a + l.stations.length, 0);
+  const transfers = STATIONS.filter(s => s.lines.length > 1).length;
+  const withCoords = STATIONS.filter(s => s.lat !== null).length;
+  const tiles = [
+    {v: STATIONS.length, lab: "ایستگاه فعال", en: "Stations", c: "#D0021B"},
+    {v: LINES.length, lab: "خط مترو", en: "Lines", c: "#001B3A"},
+    {v: memberships, lab: "ایستگاه-خط (با تبادل‌ها)", en: "Line-Stations", c: "#007E46"},
+    {v: transfers, lab: "ایستگاه تبادلی", en: "Transfer Hubs", c: "#7F0B74"},
+    {v: withCoords, lab: "ایستگاه با موقعیت ثبت‌شده", en: "Mapped Stations", c: "#2F4389"},
+  ];
+  $id("tiles").innerHTML = tiles.map(t =>
+    `<div class="tile" style="border-top:8px solid ${t.c}"><b data-count="${t.v}">۰</b><div class="lab">${esc(t.lab)}</div><div class="en">${esc(t.en)}</div></div>`).join("");
+  const animate = () => {
+    document.querySelectorAll("#tiles b[data-count]").forEach(b => {
+      const target = +b.dataset.count, t0 = performance.now();
+      const tick = now => {
+        const p = Math.min(1, (now - t0) / 900);
+        b.textContent = faD(target * (1 - Math.pow(1 - p, 3)));
+        if(p < 1) requestAnimationFrame(tick); else b.textContent = faD(target);
+      };
+      requestAnimationFrame(tick);
+    });
+  };
+  if(typeof IntersectionObserver !== "undefined"){
+    const io = new IntersectionObserver(es => { es.forEach(e => { if(e.isIntersecting){ animate(); io.disconnect(); } }); }, {threshold: 0.3});
+    const sec = $id("infoStation"); if(sec) io.observe(sec);
+  } else animate();
+}
+buildTiles();
+
+/* ---- schematic map ---- */
+const mapWrap = $id("mapSvgWrap");
+const coordStations = STATIONS.filter(s => s.lat !== null && s.lng !== null);
+let mapBounds = null;
+function project(s){
+  const [minLng, maxLng, minLat, maxLat] = mapBounds;
+  return [30 + (s.lng - minLng) / (maxLng - minLng || 1) * 940,
+          34 + (maxLat - s.lat) / (maxLat - minLat || 1) * 572];
+}
+function lineBadges(s){
+  return s.lines.map(id => {
+    const l = lineById(id);
+    return `<span class="badge" style="background:${l.color}">${esc(l.nameFa)}</span>`;
+  }).join(" ");
+}
+function facList(s){
+  const on = Object.keys(FAC_LABELS).filter(k => s.fac[k]).map(k => `<span class="facI">${FAC_LABELS[k]}</span>`);
+  return on.length ? on.join(" ") : `<span class="small" style="color:var(--muted)">امکانات خاصی ثبت نشده</span>`;
+}
+function selectStation(en, scrollMap){
+  const s = byEn[en]; if(!s) return;
+  document.querySelectorAll("#mapSvgWrap .mst").forEach(c => c.classList.toggle("sel", c.dataset.station === en));
+  const pulse = document.querySelector("#mapSvgWrap .selPulse");
+  if(pulse && s.lat !== null){
+    const [x, y] = project(s);
+    pulse.setAttribute("cx", x); pulse.setAttribute("cy", y); pulse.style.display = "";
+  }
+  const rel = (s.relations || []).map(r => byEn[r] ? `<button type="button" class="relChip" data-goto="${esc(r)}">${esc(byEn[r].fa)}</button>` : "").join(" ");
+  const mapsLink = s.lat !== null ? `<a href="https://www.google.com/maps?q=${s.lat},${s.lng}" target="_blank" rel="noopener">🗺️ نمایش روی نقشه گوگل</a>` : "مختصات ثبت نشده است";
+  $id("mapInfo").innerHTML = `
+    <h4>${esc(s.fa)} <span style="color:var(--muted);font-size:.8rem;direction:ltr;display:inline-block">${esc(s.en)}</span></h4>
+    <div>${lineBadges(s)}</div>
+    <div style="margin-top:6px">${facList(s)}${s.disabled ? ` <span class="facI">♿ بدون پله</span>` : ""}</div>
+    ${s.address ? `<div>📍 ${esc(s.address)}</div>` : ""}
+    <div>${mapsLink}</div>
+    ${rel ? `<div>ایستگاه‌های مجاور: ${rel}</div>` : ""}
+    <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap">
+      <button type="button" class="btnS" data-goto="${esc(s.en)}">🔎 در فهرست ایستگاه‌ها بگرد</button>
+      <button type="button" class="btnS amber" data-playline="${lineIdxById((s.lines||[])[0]||1)}">🎮 بازی در این خط</button>
+    </div>`;
+  if(scrollMap){
+    const sec = $id("mapStation");
+    if(sec && sec.scrollIntoView) sec.scrollIntoView({behavior:"smooth"});
+  }
+}
+function buildMap(){
+  if(!mapWrap || !coordStations.length) return;
+  const lngs = coordStations.map(s => s.lng), lats = coordStations.map(s => s.lat);
+  mapBounds = [Math.min(...lngs), Math.max(...lngs), Math.min(...lats), Math.max(...lats)];
+  const pad = (a,b) => (b - a) * 0.03;
+  mapBounds = [mapBounds[0] - pad(mapBounds[0],mapBounds[1]), mapBounds[1] + pad(mapBounds[0],mapBounds[1]),
+               mapBounds[2] - pad(mapBounds[2],mapBounds[3]), mapBounds[3] + pad(mapBounds[2],mapBounds[3])];
+  let paths = "", dots = "";
+  LINES.forEach(l => {
+    const pts = l.stations.map(st => byEn[st.en]).filter(s => s && s.lat !== null);
+    if(pts.length < 2) return;
+    const d = pts.map((s,i) => { const [x,y] = project(s); return `${i ? "L" : "M"}${x.toFixed(1)},${y.toFixed(1)}`; }).join(" ");
+    paths += `<g data-linegrp="${l.id}"><path class="mline" d="${d}" stroke="${l.color}"><title>${esc(l.nameFa)} — ${esc(pts[0].fa)} تا ${esc(pts[pts.length-1].fa)}</title></path></g>`;
+  });
+  coordStations.forEach(s => {
+    const [x, y] = project(s);
+    const transfer = s.lines.length > 1;
+    dots += `<circle class="mst${transfer ? " transfer" : ""}" data-station="${esc(s.en)}" cx="${x}" cy="${y}" r="${transfer ? 9 : 5}"><title>${esc(s.fa)} · ${esc(s.en)}</title></circle>`;
+    dots += `<circle class="mstHit" data-station="${esc(s.en)}" cx="${x}" cy="${y}" r="15"></circle>`;
+  });
+  mapWrap.innerHTML = `<svg viewBox="0 0 1000 640" role="img" aria-label="نقشه شماتیک خطوط متروی تهران">${paths}<circle class="selPulse" cx="-100" cy="-100" r="10" style="display:none"></circle>${dots}</svg>`;
+  mapWrap.addEventListener("click", e => {
+    const t = e.target && e.target.closest ? e.target.closest("[data-station]") : null;
+    if(t) selectStation(t.dataset.station, false);
+  });
+}
+/* map legend */
+let activeMapLine = 0;
+function setActiveMapLine(id){
+  activeMapLine = id;
+  document.querySelectorAll("#mapLegend .lchip").forEach(c => c.classList.toggle("on", +c.dataset.line === id));
+  document.querySelectorAll("#mapSvgWrap g[data-linegrp]").forEach(g => {
+    g.classList.toggle("gdim", id !== 0 && +g.dataset.linegrp !== id);
+  });
+}
+(function buildLegend(){
+  const el = $id("mapLegend"); if(!el) return;
+  el.innerHTML = `<button type="button" class="lchip on" data-line="0">همه خطوط</button>` + LINES.map(l =>
+    `<button type="button" class="lchip" data-line="${l.id}"><i style="background:${l.color}"></i>${esc(l.nameFa)}</button>`).join("");
+  el.addEventListener("click", e => {
+    const b = e.target.closest ? e.target.closest("[data-line]") : null;
+    if(b) setActiveMapLine(+b.dataset.line);
+  });
+})();
+buildMap();
+
+/* ---- station browser ---- */
+const facFilters = new Set();
+function stationDetailHTML(s){
+  const rel = (s.relations || []).map(r => byEn[r] ? `<button type="button" class="relChip" data-goto="${esc(r)}">${esc(byEn[r].fa)}</button>` : "").join(" ");
+  const mapsLink = s.lat !== null ? `<a href="https://www.google.com/maps?q=${s.lat},${s.lng}" target="_blank" rel="noopener">🗺️ نمایش روی نقشه گوگل</a>` : "مختصات ثبت نشده است";
+  return `
+    ${s.address ? `<div>📍 ${esc(s.address)}</div>` : ""}
+    <div>خطوط: ${lineBadges(s)} &nbsp; ${facList(s)}${s.disabled ? ` <span class="facI">♿ بدون پله</span>` : ""}</div>
+    <div>${mapsLink} &nbsp;·&nbsp; <span dir="ltr">${s.lat !== null ? s.lat.toFixed(4) + ", " + s.lng.toFixed(4) : ""}</span></div>
+    ${rel ? `<div>ایستگاه‌های مجاور: ${rel}</div>` : ""}
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px">
+      <button type="button" class="btnS" data-gotomap="${esc(s.en)}">🗺️ نمایش روی نقشه</button>
+      <button type="button" class="btnS amber" data-playline="${lineIdxById((s.lines||[])[0]||1)}">🎮 بازی در این خط</button>
+    </div>`;
+}
+function filteredStations(){
+  const q = ($id("brSearch")?.value || "").trim().toLowerCase();
+  const lineSel = $id("brLine")?.value || "";
+  const sort = $id("brSort")?.value || "name";
+  let out = STATIONS.filter(s => {
+    if(lineSel && !(s.lines || []).includes(+lineSel)) return false;
+    for(const f of facFilters) if(!s.fac[f]) return false;
+    if(q && !(s.fa.toLowerCase().includes(q) || s.en.toLowerCase().includes(q))) return false;
+    return true;
+  });
+  out.sort((a,b) => sort === "line"
+    ? ((a.lines[0]||99) - (b.lines[0]||99)) || a.fa.localeCompare(b.fa, "fa")
+    : a.fa.localeCompare(b.fa, "fa"));
+  return out;
+}
+function renderBrowse(){
+  const rows = filteredStations();
+  const list = $id("stationList"); if(!list) return;
+  $id("browseCount").textContent = `${faD(rows.length)} ایستگاه`;
+  if(!rows.length){ list.innerHTML = `<div class="empty">ایستگاهی با این فیلترها پیدا نشد.</div>`; return; }
+  list.innerHTML = rows.map(s => {
+    const dots = s.lines.map(id => `<span class="dot" style="background:${lineById(id).color}" title="${esc(lineById(id).nameFa)}"></span>`).join("");
+    const facs = Object.keys(FAC_LABELS).filter(k => s.fac[k]).map(k => `<span class="facI">${FAC_LABELS[k]}</span>`).join("");
+    return `<div class="stRow">
+      <div class="stHead" data-en="${esc(s.en)}">
+        <span class="dots">${dots}</span>
+        <span><span class="stFa">${esc(s.fa)}</span><br><span class="stEn">${esc(s.en)}</span></span>
+        <span class="facIcons">${facs}${s.lines.length > 1 ? `<span class="facI">🔀 تبادلی</span>` : ""}</span>
+      </div>
+      <div class="stDetail">${stationDetailHTML(s)}</div>
+    </div>`;
+  }).join("");
+}
+(function initBrowse(){
+  const lineSel = $id("brLine");
+  if(lineSel) lineSel.innerHTML = `<option value="">همه خطوط</option>` + LINES.map(l => `<option value="${l.id}">${esc(l.nameFa)} — ${esc(l.stations[0].fa)} تا ${esc(l.stations[l.stations.length-1].fa)}</option>`).join("");
+  const chips = $id("facChips");
+  if(chips){
+    chips.innerHTML = Object.entries(FAC_LABELS).map(([k,v]) => `<button type="button" class="facChip" data-fac="${k}">${v}</button>`).join("");
+    chips.addEventListener("click", e => {
+      const b = e.target.closest ? e.target.closest("[data-fac]") : null; if(!b) return;
+      const f = b.dataset.fac;
+      facFilters.has(f) ? facFilters.delete(f) : facFilters.add(f);
+      b.classList.toggle("on", facFilters.has(f));
+      renderBrowse();
+    });
+  }
+  ["brSearch","brLine","brSort"].forEach(id => {
+    const el = $id(id); if(el) el.addEventListener("input", renderBrowse);
+  });
+  const list = $id("stationList");
+  if(list) list.addEventListener("click", e => {
+    const gotoBtn = e.target.closest ? e.target.closest("[data-goto]") : null;
+    if(gotoBtn){ gotoStation(gotoBtn.dataset.goto); return; }
+    const mapBtn = e.target.closest ? e.target.closest("[data-gotomap]") : null;
+    if(mapBtn){ selectStation(mapBtn.dataset.gotomap, true); return; }
+    const playBtn = e.target.closest ? e.target.closest("[data-playline]") : null;
+    if(playBtn){ playLine(+playBtn.dataset.playline); return; }
+    const head = e.target.closest ? e.target.closest(".stHead") : null;
+    if(head){
+      const det = head.parentElement.querySelector(".stDetail");
+      if(det) det.classList.toggle("open");
+    }
+  });
+  const exp = $id("exportCsvBtn");
+  if(exp) exp.addEventListener("click", exportCsv);
+  renderBrowse();
+})();
+function gotoStation(en){
+  const s = byEn[en]; if(!s) return;
+  const search = $id("brSearch"); if(search) search.value = s.fa;
+  renderBrowse();
+  const list = $id("stationList");
+  if(list){
+    const head = list.querySelector(`[data-en="${CSS.escape(en)}"]`);
+    if(head){
+      const det = head.parentElement.querySelector(".stDetail");
+      if(det) det.classList.add("open");
+      if(head.scrollIntoView) head.scrollIntoView({behavior:"smooth", block:"center"});
+    }
+  }
+}
+function exportCsv(){
+  const rows = filteredStations();
+  const head = ["name_en","name_fa","lines","lat","lng","address","atm","wc","coffee","grocery","fastfood","accessible_no_steps"];
+  const q = v => `"${String(v ?? "").replace(/"/g, '""')}"`;
+  const lines = [head.join(",")].concat(rows.map(s => [
+    q(s.en), q(s.fa), q(s.lines.join("|")), s.lat ?? "", s.lng ?? "", q(s.address),
+    s.fac.atm?1:0, s.fac.wc?1:0, s.fac.coffee?1:0, s.fac.grocery?1:0, s.fac.fastfood?1:0, s.disabled?1:0
+  ].join(",")));
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob(["\uFEFF" + lines.join("\n")], {type:"text/csv;charset=utf-8"}));
+  a.download = "tehran-metro-stations.csv";
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  toast("خروجی CSV دانلود شد ⬇️");
+}
+
+/* ---- line poster cards ---- */
+(function buildLineCards(){
+  const el = $id("lineCards"); if(!el) return;
+  const maxLen = Math.max(...LINES.map(l => l.stations.length));
+  el.innerHTML = LINES.map((l, idx) => {
+    const first = l.stations[0], last = l.stations[l.stations.length-1];
+    const chips = l.stations.map(s => `<span title="${esc(s.en)}">${esc(s.fa)}</span>`).join("");
+    const txtColor = (l.id === 4) ? "#131A26" : "#FFFFFF"; // yellow line needs dark text
+    return `<article class="lineCard">
+      <div class="lcHead" style="background:${l.color};color:${txtColor}">
+        <div class="lcNum">${l.id}</div>
+        <div><h3>${esc(l.nameFa)}</h3><div class="en">${esc("Line " + l.id)} · ${faD(l.stations.length)} Stations</div></div>
+      </div>
+      <div class="lcBody">
+        <div class="lcTerm"><span>${esc(first.fa)}</span><span style="color:var(--muted)">تا</span><span>${esc(last.fa)}</span></div>
+        <div class="lcBar"><i style="width:${Math.round(l.stations.length/maxLen*100)}%;background:${l.color}"></i></div>
+        <div class="lcStations">${chips}</div>
+        <div class="lcBtns">
+          <button type="button" class="btnS primary" data-playline="${idx}">🎮 بازی در این خط</button>
+          <button type="button" class="btnS" data-mapline="${l.id}">🗺️ مشاهده در نقشه</button>
+        </div>
+      </div>
+    </article>`;
+  }).join("");
+  el.addEventListener("click", e => {
+    const play = e.target.closest ? e.target.closest("[data-playline]") : null;
+    if(play){ playLine(+play.dataset.playline); return; }
+    const mp = e.target.closest ? e.target.closest("[data-mapline]") : null;
+    if(mp){
+      setActiveMapLine(+mp.dataset.mapline);
+      const sec = $id("mapStation");
+      if(sec && sec.scrollIntoView) sec.scrollIntoView({behavior:"smooth"});
+    }
+  });
+})();
+
+/* ---- shared actions ---- */
+function playLine(idx){
+  if(typeof window.startTehranMetroGame === "function"){ window.startTehranMetroGame(idx); }
+  else toast("بازی در خط " + (idx + 1) + " — تابع بازی لود نشده است");
+}
+document.addEventListener("click", e => {
+  const t = e.target;
+  if(!t || !t.closest) return;
+  const play = t.closest("[data-playline]");
+  if(play && !play.closest("#lineCards")){ playLine(+play.dataset.playline); return; }
+  const mapBtn = t.closest("[data-gotomap]");
+  if(mapBtn){ selectStation(mapBtn.dataset.gotomap, true); return; }
+  const gotoBtn = t.closest("#mapInfo [data-goto]");
+  if(gotoBtn){ selectStation(gotoBtn.dataset.goto, false); }
+});
+
+/* ---- nearest station ---- */
+function haversineKm(lat1, lng1, lat2, lng2){
+  const R = 6371, toRad = d => d * Math.PI / 180;
+  const dLat = toRad(lat2 - lat1), dLng = toRad(lng2 - lng1);
+  const a = Math.sin(dLat/2)**2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng/2)**2;
+  return 2 * R * Math.asin(Math.sqrt(a));
+}
+function renderNearest(lat, lng, label){
+  const found = coordStations.map(s => ({s, d: haversineKm(lat, lng, s.lat, s.lng)}))
+    .sort((a,b) => a.d - b.d).slice(0, 3);
+  $id("nearestResults").innerHTML = found.map(({s, d}) => `
+    <div class="nearCard">
+      <h4>${esc(s.fa)} <span style="color:var(--muted);font-size:.78rem;direction:ltr;display:inline-block">${esc(s.en)}</span></h4>
+      <div class="dist">${d.toLocaleString("fa-IR", {maximumFractionDigits: 1})} کیلومتر</div>
+      <div>${lineBadges(s)}</div>
+      <div class="nearBtns">
+        <button type="button" class="btnS amber" data-playline="${lineIdxById((s.lines||[])[0]||1)}">🎮 بازی در این خط</button>
+        <button type="button" class="btnS" data-nearmap="${esc(s.en)}">🗺️ نقشه</button>
+      </div>
+    </div>`).join("") + (label ? `<p class="small" style="color:var(--muted)">${esc(label)}</p>` : "");
+}
+(function initNearest(){
+  const geoBtn = $id("geoBtn"), demoBtn = $id("geoDemoBtn"), out = $id("nearestResults");
+  if(geoBtn) geoBtn.addEventListener("click", () => {
+    if(!navigator.geolocation){ out.innerHTML = `<div class="empty">مرورگر تو موقعیت‌یابی را پشتیبانی نمی‌کند؛ از دمو استفاده کن.</div>`; return; }
+    out.innerHTML = `<div class="empty">در حال پیدا کردن موقعیت تو… 📍</div>`;
+    navigator.geolocation.getCurrentPosition(
+      pos => renderNearest(pos.coords.latitude, pos.coords.longitude, "بر اساس موقعیت فعلی تو"),
+      () => { out.innerHTML = `<div class="empty">مجوز موقعیت داده نشد. می‌توانی از دمو (مرکز تهران) استفاده کنی.</div>`; },
+      {timeout: 10000}
+    );
+  });
+  if(demoBtn) demoBtn.addEventListener("click", () => renderNearest(35.7096, 51.4150, "دمو: محاسبه از میدان ولیعصر تهران"));
+  if(out) out.addEventListener("click", e => {
+    const play = e.target.closest ? e.target.closest("[data-playline]") : null;
+    if(play){ playLine(+play.dataset.playline); return; }
+    const mp = e.target.closest ? e.target.closest("[data-nearmap]") : null;
+    if(mp) selectStation(mp.dataset.nearmap, true);
+  });
+})();
+})();
 </script>
 </body>
 </html>

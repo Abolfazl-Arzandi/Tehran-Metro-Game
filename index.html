@@ -1,0 +1,819 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>🚇 مترو رانر تهران | Tehran Metro Runner</title>
+<meta name="description" content="بازی رانر قطار مترو تهران — روی خطوط واقعی شهر حرکت کن، از ایستگاه‌ها رد شو، سکه جمع کن و از موانع بپره.">
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{margin:0;min-height:100vh;background:radial-gradient(1200px 700px at 50% -10%,#16263f,#070d1a 70%);color:#e6edf7;font-family:Tahoma,"Segoe UI",system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;padding:18px 12px 26px}
+  h1{margin:2px 0 2px;font-size:1.5rem}
+  .sub{color:#8fa3bf;font-size:.88rem;margin-bottom:12px;text-align:center}
+  #gameWrap{position:relative;width:min(1060px,97vw);aspect-ratio:16/9;border-radius:16px;overflow:hidden;border:1px solid #2b3f66;box-shadow:0 24px 60px rgba(0,0,0,.55);background:#0b1220}
+  canvas{display:block;width:100%;height:100%}
+  .overlay{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(3,8,18,.58);backdrop-filter:blur(3px);z-index:5;padding:14px}
+  .overlay.hidden{display:none}
+  .panel{background:rgba(10,18,36,.94);border:1px solid #31507e;border-radius:18px;padding:24px 26px;max-width:660px;width:100%;text-align:center;box-shadow:0 18px 50px rgba(0,0,0,.6);max-height:100%;overflow-y:auto}
+  .panel h2{margin:0 0 6px;font-size:1.65rem}
+  .panel p{color:#9db4d4;font-size:.9rem;line-height:1.8;margin:6px 0 14px}
+  .lines{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0}
+  @media(max-width:560px){.lines{grid-template-columns:1fr}}
+  .lineBtn{background:#101c33;border:1px solid #2b3f66;border-inline-start:8px solid #888;border-radius:12px;padding:10px 12px;cursor:pointer;color:#e6edf7;text-align:right;font-family:inherit}
+  .lineBtn b{display:block;font-size:1rem}
+  .lineBtn span{color:#8fa3bf;font-size:.8rem}
+  .lineBtn.selected{outline:2px solid #38bdf8;background:#16283f}
+  .gbtn{background:#38bdf8;color:#04263b;border:0;border-radius:12px;padding:12px 30px;font-size:1.05rem;font-weight:800;cursor:pointer;font-family:inherit;margin:4px}
+  .gbtn.secondary{background:#1a2740;color:#e6edf7;border:1px solid #31507e;font-weight:400}
+  .gbtn:hover{filter:brightness(1.12)}
+  .keys{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:14px;font-size:.8rem;color:#8fa3bf}
+  .keys kbd{background:#1a2740;border:1px solid #31507e;border-bottom-width:2px;border-radius:6px;padding:2px 8px;color:#e6edf7;font-family:inherit}
+  .statsGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:14px 0}
+  .statsGrid .cell{background:#101c33;border:1px solid #2b3f66;border-radius:12px;padding:12px}
+  .statsGrid .cell b{display:block;font-size:1.3rem;color:#38bdf8}
+  .statsGrid .cell span{color:#8fa3bf;font-size:.78rem}
+  #touchControls{position:absolute;inset-inline:0;bottom:0;display:none;justify-content:space-between;padding:0 14px 14px;z-index:4;pointer-events:none}
+  #touchControls button{pointer-events:auto;width:78px;height:78px;border-radius:50%;background:rgba(10,18,36,.66);border:2px solid rgba(125,190,255,.7);color:#e6edf7;font-size:1.5rem;cursor:pointer;font-family:inherit}
+  #touchControls button:active{background:rgba(56,189,248,.5)}
+  @media(pointer:coarse){#touchControls{display:flex}}
+  .hintbar{margin-top:10px;color:#8fa3bf;font-size:.82rem;text-align:center;line-height:1.9}
+  .hintbar kbd{background:#1a2740;border:1px solid #31507e;border-radius:6px;padding:1px 8px;color:#e6edf7}
+</style>
+</head>
+<body>
+<h1>🚇 مترو رانر تهران</h1>
+<div class="sub">روی خطوط واقعی مترو برو — از ایستگاه‌ها رد شو، سکه جمع کن، از مانع بپر و خم شو!</div>
+
+<div id="gameWrap">
+  <canvas id="game" width="960" height="540"></canvas>
+
+  <div id="touchControls">
+    <button id="touchDuck" aria-label="خم شو">⬇️</button>
+    <button id="touchJump" aria-label="بپر">⬆️</button>
+  </div>
+
+  <!-- main menu -->
+  <div class="overlay" id="menuOverlay">
+    <div class="panel">
+      <h2>🚇 مترو رانر تهران</h2>
+      <p>قطار رو روی ریل‌های واقعی شهر برون! از روی مانع بپر، زیر تابلو خم شو، از روی خرابی ریل رد شو و سکه جمع کن.<br>یه خط انتخاب کن — ایستگاه‌ها به ترتیب واقعی میان:</p>
+      <div class="lines" id="lineList"></div>
+      <button class="gbtn" id="startBtn">🚀 شروع حرکت</button>
+      <div class="keys">
+        <span><kbd>Space</kbd> / <kbd>↑</kbd> پرش</span>
+        <span><kbd>↓</kbd> خم شدن / سقوط سریع</span>
+        <span><kbd>P</kbd> توقف</span>
+        <span><kbd>M</kbd> صدا</span>
+      </div>
+      <p id="bestLine" style="margin:12px 0 0"></p>
+    </div>
+  </div>
+
+  <!-- pause -->
+  <div class="overlay hidden" id="pauseOverlay">
+    <div class="panel">
+      <h2>⏸️ توقف حرکت</h2>
+      <p>قطار ایستاده… یه نفس عمیق بکش 😄</p>
+      <button class="gbtn" id="resumeBtn">▶️ ادامه</button>
+      <button class="gbtn secondary" id="restartBtn1">🔄 شروع دوباره</button>
+      <button class="gbtn secondary" id="menuBtn1">🏠 منوی اصلی</button>
+    </div>
+  </div>
+
+  <!-- game over -->
+  <div class="overlay hidden" id="overOverlay">
+    <div class="panel">
+      <h2>💥 قطار از ریل خارج شد!</h2>
+      <div class="statsGrid">
+        <div class="cell"><b id="finalScore">۰</b><span>امتیاز</span></div>
+        <div class="cell"><b id="finalStations">۰</b><span>ایستگاه طی‌شده</span></div>
+        <div class="cell"><b id="finalTokens">۰</b><span>سکه</span></div>
+      </div>
+      <p id="newRecord" style="color:#fbbf24;font-weight:700"></p>
+      <button class="gbtn" id="restartBtn2">🔄 تلاش دوباره</button>
+      <button class="gbtn secondary" id="menuBtn2">🏠 تغییر خط</button>
+    </div>
+  </div>
+</div>
+
+<div class="hintbar">
+  <kbd>Space</kbd>/<kbd>↑</kbd> پرش (نگه داشتن = پرش بلندتر) · <kbd>↓</kbd> خم شو / سقوط سریع · <kbd>P</kbd> توقف · <kbd>M</kbd> صدا
+  <br>در موبایل: دکمه‌های روی صفحه.
+</div>
+
+<script>
+"use strict";
+/* ============================================================
+   Tehran Metro Runner — side-view endless runner on real lines
+   Data injected at build time from Tehran-Metro-Stations dataset
+   (150 stations, 7 lines, station order rebuilt from adjacency).
+   ============================================================ */
+const METRO_LINES = [{"id":1,"nameFa":"خط ۱","color":"#E0001F","stations":[{"en":"Tajrish","fa":"تجریش"},{"en":"Gheytariyeh","fa":"قیطریه"},{"en":"Shahid Sadr","fa":"شهید صدر"},{"en":"Qolhak","fa":"قلهک"},{"en":"Doctor Shariati","fa":"دکتر شریعتی"},{"en":"Mirdamad","fa":"میرداماد"},{"en":"Shahid Haghani","fa":"شهید حقانی"},{"en":"Shahid Hemmat","fa":"شهید همت"},{"en":"Mosalla-ye Imam Khomeini","fa":"مصلی امام خمینی"},{"en":"Shahid Beheshti","fa":"شهید بهشتی"},{"en":"Shahid Mofattah","fa":"شهید مفتح"},{"en":"Shohada-ye Haftom-e Tir","fa":"شهدای هفتم تیر"},{"en":"Ayatollah Taleghani","fa":"آیت‌الله طالقانی"},{"en":"Darvazeh Dolat","fa":"دروازه دولت"},{"en":"Sa'adi","fa":"سعدی"},{"en":"Imam Khomeini","fa":"امام خمینی"},{"en":"Panzdah-e Khordad","fa":"پانزده خرداد"},{"en":"Khayyam","fa":"خیام"},{"en":"Meydan-e Mohammadiyeh","fa":"میدان محمدیه"},{"en":"Shoush","fa":"شوش"},{"en":"Payaneh Jonoub(Jonoub Terminal)","fa":"پایانه جنوبی"},{"en":"Shahid Bokharaei","fa":"شهید بخارایی"},{"en":"Aliabad","fa":"علی‌آباد"},{"en":"Javanmard-e Ghassab","fa":"جوانمرد قصاب"},{"en":"Shahr-e Rey","fa":"شهر ری"},{"en":"Palayeshgah","fa":"پالایشگاه"},{"en":"Shahed - BagherShahr","fa":"شاهد - باقرشهر"},{"en":"Namayeshgah-e Shahr-e Aftab","fa":"نمایشگاه شهر آفتاب"},{"en":"Vavan","fa":"واوان"},{"en":"Emam Khomeini Airport","fa":"فرودگاه امام خمینی"},{"en":"Shahr-e Parand","fa":"شهر پرند"},{"en":"Holy Shrine of Imam Khomeini","fa":"حرم مطهر امام خمینی"},{"en":"Kahrizak","fa":"کهریزک"}]},{"id":2,"nameFa":"خط ۲","color":"#2F4389","stations":[{"en":"Farhangsara","fa":"فرهنگسرا"},{"en":"Tehranpars","fa":"تهرانپارس"},{"en":"Shahid Bagheri","fa":"شهید باقری"},{"en":"Daneshgah-e Elm va Sanat","fa":"دانشگاه علم و صنعت"},{"en":"Sarsabz","fa":"سرسبز"},{"en":"Janbazan","fa":"جانبازان"},{"en":"Fadak","fa":"فدک"},{"en":"Sabalan","fa":"سبلان"},{"en":"Shahid Madani","fa":"شهید مدنی"},{"en":"Imam Hussein","fa":"امام حسین"},{"en":"Darvazeh Shemiran","fa":"دروازه شمیران"},{"en":"Baharistan","fa":"بهارستان"},{"en":"Mellat","fa":"ملت"},{"en":"Imam Khomeini","fa":"امام خمینی"},{"en":"Hasan Abad","fa":"حسن آباد"},{"en":"Daneshgah-e Imam Ali","fa":"دانشگاه امام علی"},{"en":"Meydan-e Horr","fa":"میدان حر"},{"en":"Shahid Navab-e Safavi","fa":"شهید نواب صفوی"},{"en":"Shademan","fa":"شادمان"},{"en":"Daneshgah-e Sharif","fa":"دانشگاه شریف"},{"en":"Tarasht","fa":"طرشت"},{"en":"Tehran (Sadeghiyeh)","fa":"تهران (صادقیه)"}]},{"id":3,"nameFa":"خط ۳","color":"#67C5F5","stations":[{"en":"Qa'em","fa":"قائم"},{"en":"Shahid Mahallati","fa":"شهید محلاتی"},{"en":"Aghdasiyeh","fa":"اقدسیه"},{"en":"Nobonyad","fa":"نوبنیاد"},{"en":"Hoseinabad","fa":"حسین‌آباد"},{"en":"Meydan-e Heravi","fa":"میدان هروی"},{"en":"Shahid Zeynoddin","fa":"شهید زین‌الدین"},{"en":"Khajeh Abdollah-e Ansari","fa":"خواجه عبدالله انصاری"},{"en":"Shahid Sayyad Shirazi","fa":"شهید صیاد شیرازی"},{"en":"Shahid Ghodousi","fa":"شهید قدوسی"},{"en":"Sohrevardi","fa":"سهروردی"},{"en":"Shahid Beheshti","fa":"شهید بهشتی"},{"en":"Mirza-ye Shirazi","fa":"میرزا شیرازی"},{"en":"Meydan-e Jahad","fa":"میدان جهاد"},{"en":"Meydan-e Hazrat Vali Asr","fa":"میدان حضرت ولیعصر"},{"en":"Teatr-e Shahr","fa":"تئاتر شهر"},{"en":"Moniriyeh","fa":"منیریه"},{"en":"Mahdiyeh","fa":"مهدیه"},{"en":"Rahahan","fa":"راه آهن"},{"en":"Javadiyeh","fa":"جوادیه"},{"en":"Zamzam","fa":"زمزم"},{"en":"Shahrak-e Shariaty","fa":"شهرک شریعتی"},{"en":"Abdol Abad","fa":"عبدل آباد"},{"en":"Nemat Abad","fa":"نعمت آباد"},{"en":"Azadegan","fa":"آزادگان"}]},{"id":4,"nameFa":"خط ۴","color":"#F8E100","stations":[{"en":"Shahid Kolahdooz","fa":"شهید کلاهدوز"},{"en":"Niroohavaii","fa":"نیروهوایی"},{"en":"Nabard","fa":"نبرد"},{"en":"Piroozi","fa":"پیروزی"},{"en":"Ebn-e Sina","fa":"ابن سینا"},{"en":"Meydan-e Shohada","fa":"میدان شهدا"},{"en":"Darvazeh Shemiran","fa":"دروازه شمیران"},{"en":"Darvazeh Dolat","fa":"دروازه دولت"},{"en":"Ferdowsi","fa":"فردوسی"},{"en":"Teatr-e Shahr","fa":"تئاتر شهر"},{"en":"Meydan-e Enghelab-e Eslami","fa":"میدان انقلاب اسلامی"},{"en":"Towhid","fa":"توحید"},{"en":"Shademan","fa":"شادمان"},{"en":"Doctor Habibollah","fa":"دکتر حبیب‌الله"},{"en":"Ostad Mo'in","fa":"استاد معین"},{"en":"Meydan-e Azadi","fa":"میدان آزادی"},{"en":"Bimeh","fa":"بیمه"},{"en":"Shahrak-e Ekbatan","fa":"شهرک اکباتان"},{"en":"Eram-e Sabz","fa":"ارم سبز"},{"en":"Allameh Jafari","fa":"علامه جعفری"},{"en":"Mehrabad Airport Terminal 1&2","fa":"پایانه ۱ و ۲ فرودگاه مهرآباد"},{"en":"Mehrabad Airport Terminal 4&6","fa":"پایانه ۴ و ۶ فرودگاه مهرآباد"},{"en":"Chaharbagh","fa":"چهارباغ"}]},{"id":5,"nameFa":"خط ۵","color":"#007E46","stations":[{"en":"Tehran (Sadeghiyeh)","fa":"تهران (صادقیه)"},{"en":"Eram-e Sabz","fa":"ارم سبز"},{"en":"Varzeshgah-e Azadi","fa":"ورزشگاه آزادی"},{"en":"Chitgar","fa":"چیتگر"},{"en":"Iran Khodro","fa":"ایران‌خودرو"},{"en":"Vardavard","fa":"وردآورد"},{"en":"Garmdareh","fa":"گرم‌دره"},{"en":"Atmosphere","fa":"اتمسفر"},{"en":"Karaj","fa":"کرج"},{"en":"Mohammadshahr","fa":"محمدشهر"},{"en":"Golshahr","fa":"گلشهر"},{"en":"Shahid Sepahbod Qasem Soleimani","fa":"شهید سپهبد قاسم سلیمانی"}]},{"id":6,"nameFa":"خط ۶","color":"#EF639F","stations":[{"en":"Haram-e Hazrat-e Abdol Azim","fa":"حرم حضرت عبدالعظیم"},{"en":"Meydan-e Hazrat-e Abdol Azim","fa":"میدان حضرت عبدالعظیم"},{"en":"Ebn-e Babviyeh","fa":"ابن بابویه"},{"en":"Cheshmeh Ali","fa":"چشمه علی"},{"en":"Shohada-ye Dowlat Abad","fa":"شهدای دولت‌آباد"},{"en":"Kiyan Shahr","fa":"کیان شهر"},{"en":"Be'sat","fa":"بعثت"},{"en":"Shahid Rezaei","fa":"شهید رضایی"},{"en":"Meydan-e Khorasan","fa":"میدان خراسان"},{"en":"Shohada-ye Hefdah-e Shahrivar","fa":"شهدای هفده شهریور"},{"en":"Amirkabir","fa":"امیرکبیر"},{"en":"Meydan-e Shohada","fa":"میدان شهدا"},{"en":"Imam Hussein","fa":"امام حسین"},{"en":"Sarbaz","fa":"سرباز"},{"en":"Bahar Shiraz (Khanevadeh Hospital)","fa":"بهار شیراز (بیمارستان خانواده)"},{"en":"Shohada-ye Haftom-e Tir","fa":"شهدای هفتم تیر"},{"en":"Shahid Nejatollahi","fa":"شهید نجات اللهی"},{"en":"Meydan-e Hazrat Vali Asr","fa":"میدان حضرت ولیعصر"},{"en":"Bustan-e Laleh","fa":"بوستان لاله"},{"en":"Karagar","fa":"کارگر"},{"en":"Daneshgah-e Tarbiat Modarres","fa":"دانشگاه تربیت مدرس"},{"en":"Shahrak-e Azmayesh","fa":"شهرک آزمایش"},{"en":"Marzdaran","fa":"مرزداران"},{"en":"Yadegar-e Imam","fa":"یادگار امام"},{"en":"Shahid Ashrafi Esfahani","fa":"شهید اشرفی اصفهانی"},{"en":"Shahid Sattari","fa":"شهید ستاری"},{"en":"Ayatollah Kashani","fa":"آیت‌الله کاشانی"},{"en":"Shahr-e Ziba","fa":"شهر زیبا"},{"en":"Shahran","fa":"شهران"},{"en":"Shohada-ye Kan","fa":"شهدای کن"},{"en":"Kouhsar","fa":"کوهسار"}]},{"id":7,"nameFa":"خط ۷","color":"#7F0B74","stations":[{"en":"Varzeshgah-e Takhti","fa":"ورزشگاه تختی"},{"en":"Basij","fa":"بسیج"},{"en":"Ahang","fa":"آهنگ"},{"en":"Chehel Tan-e Doulab","fa":"چهل تن دولاب"},{"en":"Shohada-ye Hefdah-e Shahrivar","fa":"شهدای هفده شهریور"},{"en":"Meydan-e Ghiyam","fa":"میدان قیام"},{"en":"Mowlavi","fa":"مولوی"},{"en":"Meydan-e Mohammadiyeh","fa":"میدان محمدیه"},{"en":"Mahdiyeh","fa":"مهدیه"},{"en":"Helal Ahmar","fa":"هلال احمر"},{"en":"Beryanak","fa":"بریانک"},{"en":"Komeyl","fa":"کمیل"},{"en":"Roudaki","fa":"رودکی"},{"en":"Shahid Navab-e Safavi","fa":"شهید نواب صفوی"},{"en":"Towhid","fa":"توحید"},{"en":"Modafean-e Salamat","fa":"مدافعان سلامت"},{"en":"Daneshgah-e Tarbiat Modarres","fa":"دانشگاه تربیت مدرس"},{"en":"Boostan-e Goftegou","fa":"بوستان گفتگو"},{"en":"Milad Tower","fa":"برج میلاد"},{"en":"Meydan-e San'at","fa":"میدان صنعت"},{"en":"Shahid Dadman","fa":"شهید دادمان"},{"en":"Meydan-e Ketab","fa":"میدان کتاب"}]}];
+const LINE_NAMES_EN = {1:"Line 1",2:"Line 2",3:"Line 3",4:"Line 4",5:"Line 5",6:"Line 6",7:"Line 7"};
+
+const $ = id => document.getElementById(id);
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+const W = 960, H = 540;
+const GROUND = 462;
+const TRAIN_X = 170, TRAIN_LEN = 154;
+const STATION_EVERY = 2600;
+const GRAV = 2900, JUMP_V = 1120;
+const faNum = n => Math.round(n).toLocaleString("fa-IR");
+
+// ------------------------------------------------------------- audio
+let audioCtx = null, muted = localStorage.getItem("metroRunner.muted") === "1";
+function ensureAudio(){
+  if(!audioCtx){ try{ audioCtx = new (window.AudioContext || window.webkitAudioContext)(); }catch(e){} }
+  if(audioCtx && audioCtx.state === "suspended") audioCtx.resume();
+}
+function tone(freq, dur, type="sine", gain=0.14, slideTo=null, delay=0){
+  if(muted || !audioCtx) return;
+  const t0 = audioCtx.currentTime + delay;
+  const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+  o.type = type; o.frequency.setValueAtTime(freq, t0);
+  if(slideTo) o.frequency.exponentialRampToValueAtTime(Math.max(20, slideTo), t0 + dur);
+  g.gain.setValueAtTime(gain, t0);
+  g.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+  o.connect(g).connect(audioCtx.destination);
+  o.start(t0); o.stop(t0 + dur + 0.02);
+}
+function noiseBurst(dur=0.25, gain=0.22, freq=700){
+  if(muted || !audioCtx) return;
+  const len = Math.floor(audioCtx.sampleRate * dur);
+  const buf = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+  const d = buf.getChannelData(0);
+  for(let i=0;i<len;i++) d[i] = (Math.random()*2-1) * (1 - i/len);
+  const src = audioCtx.createBufferSource(); src.buffer = buf;
+  const f = audioCtx.createBiquadFilter(); f.type = "lowpass"; f.frequency.value = freq;
+  const g = audioCtx.createGain(); g.gain.value = gain;
+  src.connect(f).connect(g).connect(audioCtx.destination); src.start();
+}
+const sfx = {
+  jump(){ tone(300, 0.18, "sawtooth", 0.05, 640); },
+  token(){ tone(1180, 0.08, "sine", 0.12); tone(1760, 0.14, "sine", 0.1, null, 0.05); },
+  chime(){ tone(1046, 0.16, "sine", 0.14); tone(784, 0.24, "sine", 0.14, null, 0.16); }, // ding-dong
+  bell(){ [0,0.14,0.28].forEach(d=>tone(1318, 0.1, "triangle", 0.12, null, d)); },
+  crash(){ noiseBurst(0.3, 0.28, 600); tone(130, 0.3, "sine", 0.22, 38); },
+  duck(){ tone(500, 0.09, "square", 0.04, 300); }
+};
+
+// ------------------------------------------------------------- state
+const G = {
+  mode: "menu", // menu | playing | paused | over
+  lineIdx: +(localStorage.getItem("metroRunner.lastLine") || 0),
+  seq: [], pos: 0, dir: 1,
+  dist: 0, distSinceStation: 0, speed: 0, targetSpeed: 330,
+  score: 0, tokens: 0, stationsPassed: 0, stationBonus: 0,
+  lives: 3, invincible: 0, crashSlowT: 0, shake: 0,
+  elev: 0, vel: 0, grounded: true, ducking: false, trainH: 94,
+  tokensArr: [], obstacles: [], particles: [], floats: [],
+  sinceSpawn: 900, nextSpawnGap: 900, wheelRot: 0, time: 0,
+  lastGroundT: -9, jumpBufferT: 0, banner: null,
+  best: +(localStorage.getItem("metroRunner.bestScore") || 0),
+  bestStations: +(localStorage.getItem("metroRunner.bestStations") || 0),
+};
+if(G.lineIdx < 0 || G.lineIdx >= METRO_LINES.length) G.lineIdx = 0;
+
+const keys = {};
+let touchJump = false, touchDuck = false;
+const jumpHeld = () => keys["ArrowUp"] || keys["KeyW"] || keys["Space"] || touchJump;
+const duckHeld = () => keys["ArrowDown"] || keys["KeyS"] || touchDuck;
+
+function pressJump(){ ensureAudio(); G.jumpBufferT = 0.12; }
+window.addEventListener("keydown", e => {
+  if(["ArrowUp","ArrowDown","Space"].includes(e.code)) e.preventDefault();
+  ensureAudio();
+  if(e.repeat) return;
+  keys[e.code] = true;
+  if(e.code === "ArrowUp" || e.code === "KeyW" || e.code === "Space") pressJump();
+  if(e.code === "KeyP" || e.code === "Escape") togglePause();
+  if(e.code === "KeyM"){ muted = !muted; localStorage.setItem("metroRunner.muted", muted ? "1" : "0"); toast(muted ? "🔇 صدا قطع" : "🔊 صدا وصل"); }
+  if(e.code === "Enter"){ if(G.mode === "menu") startGame(); else if(G.mode === "over") startGame(); }
+});
+window.addEventListener("keyup", e => {
+  keys[e.code] = false;
+  if((e.code === "ArrowUp" || e.code === "KeyW" || e.code === "Space") && G.vel > 430) G.vel = 430; // variable jump height
+});
+function bindTouch(id, set, onDown){
+  const el = document.getElementById(id);
+  const dn = e => { e.preventDefault(); ensureAudio(); set(true); if(onDown) onDown(); };
+  const up = e => { e.preventDefault(); set(false); };
+  el.addEventListener("pointerdown", dn);
+  el.addEventListener("pointerup", up);
+  el.addEventListener("pointerleave", up);
+  el.addEventListener("pointercancel", up);
+}
+bindTouch("touchJump", v => touchJump = v, pressJump);
+bindTouch("touchDuck", v => touchDuck = v, () => sfx.duck());
+
+// ------------------------------------------------------------- helpers
+const rand = (a,b) => a + Math.random() * (b - a);
+const clamp = (v,a,b) => Math.max(a, Math.min(b, v));
+function rr(x,y,w,h,r){ ctx.beginPath(); ctx.roundRect(x,y,w,h,r); }
+function addFloat(x,y,text,color="#ffd54a",size=20){ G.floats.push({x,y,text,color,size,life:0,max:1.15}); }
+function burst(x,y,n,colors,speed=260){
+  for(let i=0;i<n;i++){
+    const a = Math.random()*Math.PI*2, sp = rand(40, speed);
+    G.particles.push({x, y, vx:Math.cos(a)*sp, vy:Math.sin(a)*sp - 60, life:0, max:rand(0.35,0.8), color:colors[i%colors.length], r:rand(2,4.5)});
+  }
+}
+function currentStation(){ return G.seq[G.pos]; }
+function nextStation(){ return G.seq[G.pos + G.dir] || null; }
+
+// ------------------------------------------------------------- spawning
+function spawnObstacle(){
+  const x = W + 80;
+  const early = G.stationsPassed < 3;
+  let type;
+  const r = Math.random();
+  if(early) type = r < 0.72 ? "barrier" : "tokens";
+  else type = r < 0.38 ? "barrier" : r < 0.64 ? "sign" : r < 0.88 ? "gap" : "tokens";
+  if(type === "gap" && G.targetSpeed < 400) type = "barrier"; // gaps need speed to clear fairly
+
+  const addTokens = (kind) => {
+    if(kind === "arc"){
+      for(let i=0;i<5;i++){
+        const t = i/4;
+        G.tokensArr.push({x: x - 90 + i*48, y: GROUND - 120 - Math.sin(t*Math.PI)*85, phase: Math.random()*6});
+      }
+    } else if(kind === "low"){
+      for(let i=0;i<4;i++) G.tokensArr.push({x: x - 30 + i*36, y: GROUND - 44, phase: Math.random()*6});
+    } else if(kind === "highArc"){
+      for(let i=0;i<4;i++){
+        const t=i/3;
+        G.tokensArr.push({x: x - 70 + i*52, y: GROUND - 170 - Math.sin(t*Math.PI)*60, phase: Math.random()*6});
+      }
+    }
+  };
+
+  if(type === "barrier"){
+    G.obstacles.push({type, x, w:56, h:66});
+    addTokens("arc");
+  } else if(type === "sign"){
+    G.obstacles.push({type, x, w:86, h:54});
+    addTokens("low");
+  } else if(type === "gap"){
+    G.obstacles.push({type, x, w:118, h:0});
+    addTokens("highArc");
+  } else {
+    addTokens(Math.random() < 0.5 ? "arc" : "low");
+  }
+  G.sinceSpawn = 0;
+  G.nextSpawnGap = clamp(G.speed * rand(0.95, 1.35), 360, 720) + rand(0, 230);
+}
+
+// ------------------------------------------------------------- game flow
+function resetRun(){
+  G.seq = METRO_LINES[G.lineIdx].stations;
+  G.pos = 0; G.dir = 1;
+  G.dist = 0; G.distSinceStation = 0; G.speed = 330; G.targetSpeed = 330;
+  G.score = 0; G.tokens = 0; G.stationsPassed = 1; G.stationBonus = 0;
+  G.lives = 3; G.invincible = 0; G.crashSlowT = 0; G.shake = 0;
+  G.elev = 0; G.vel = 0; G.grounded = true; G.ducking = false; G.trainH = 94;
+  G.tokensArr = []; G.obstacles = []; G.particles = []; G.floats = [];
+  G.sinceSpawn = 0; G.nextSpawnGap = 950; G.banner = null; G.jumpBufferT = 0;
+  G.time = 0;
+}
+function startGame(){
+  ensureAudio();
+  localStorage.setItem("metroRunner.lastLine", String(G.lineIdx));
+  resetRun();
+  G.mode = "playing";
+  hideAllOverlays();
+  const s0 = currentStation();
+  G.banner = {fa: s0.fa, en: s0.en, label: "ایستگاه شروع", life: 0, max: 2.2};
+  sfx.bell();
+}
+function gameOver(){
+  G.mode = "over";
+  const finalScore = Math.floor(G.score);
+  const isRecord = finalScore > G.best;
+  if(isRecord){ G.best = finalScore; localStorage.setItem("metroRunner.bestScore", String(G.best)); }
+  if(G.stationsPassed > G.bestStations){ G.bestStations = G.stationsPassed; localStorage.setItem("metroRunner.bestStations", String(G.bestStations)); }
+  $("finalScore").textContent = faNum(finalScore);
+  $("finalStations").textContent = faNum(G.stationsPassed);
+  $("finalTokens").textContent = faNum(G.tokens);
+  $("newRecord").textContent = isRecord ? "🏆 رکورد جدید زدی!" : "";
+  $("overOverlay").classList.remove("hidden");
+}
+function togglePause(){
+  if(G.mode === "playing"){ G.mode = "paused"; $("pauseOverlay").classList.remove("hidden"); }
+  else if(G.mode === "paused"){ G.mode = "playing"; $("pauseOverlay").classList.add("hidden"); }
+}
+function hideAllOverlays(){
+  for(const id of ["menuOverlay","pauseOverlay","overOverlay"]) $(id).classList.add("hidden");
+}
+function toMenu(){
+  G.mode = "menu";
+  hideAllOverlays();
+  $("menuOverlay").classList.remove("hidden");
+  buildLineButtons();
+}
+function crash(kind){
+  if(G.invincible > 0) return;
+  G.lives -= 1;
+  G.shake = 0.35; G.crashSlowT = 0.9; G.invincible = 1.6;
+  burst(TRAIN_X + TRAIN_LEN/2, GROUND - G.elev - G.trainH/2, 26, ["#ffb04a","#ff7847","#cfd8e3","#ffd54a"], 340);
+  sfx.crash();
+  addFloat(TRAIN_X + 60, GROUND - G.elev - G.trainH - 24, "💥 برخورد!", "#f87171", 24);
+  if(kind === "gap") G.vel = Math.max(G.vel, 500); // bounce out of the pit visually
+  if(G.lives <= 0){ gameOver(); }
+}
+
+function advanceStation(){
+  G.pos += G.dir;
+  G.stationsPassed += 1;
+  G.score += 50;
+  const s = currentStation();
+  sfx.chime();
+  G.banner = {fa: s.fa, en: s.en, label: "ایستگاه", life: 0, max: 2.4};
+  addFloat(W/2, 150, `+۵۰`, "#34d399", 26);
+  if(G.pos === G.seq.length - 1 && G.dir === 1){
+    G.dir = -1;
+    G.banner = {fa: s.fa, en: s.en, label: "ایستگاه پایانی — برگشت در جهت مخالف 🔄", life: 0, max: 3};
+    sfx.bell();
+  } else if(G.pos === 0 && G.dir === -1){
+    G.dir = 1;
+    G.banner = {fa: s.fa, en: s.en, label: "ایستگاه پایانی — برگشت در جهت مخالف 🔄", life: 0, max: 3};
+    sfx.bell();
+  }
+  G.targetSpeed = Math.min(720, 330 + G.stationsPassed * 9);
+}
+
+// ------------------------------------------------------------- update
+function update(dt){
+  G.time += dt;
+  if(G.mode === "menu"){
+    // idle attract mode: slow scroll behind the menu
+    G.dist += 55 * dt;
+    G.wheelRot += 55 * dt / 16;
+    updateParticles(dt);
+    return;
+  }
+  if(G.mode !== "playing") return;
+
+  // timers
+  if(G.invincible > 0) G.invincible -= dt;
+  if(G.crashSlowT > 0) G.crashSlowT -= dt;
+  if(G.shake > 0) G.shake -= dt;
+  if(G.jumpBufferT > 0) G.jumpBufferT -= dt;
+  if(G.banner){ G.banner.life += dt; if(G.banner.life > G.banner.max) G.banner = null; }
+
+  // speed
+  const want = G.targetSpeed * (G.crashSlowT > 0 ? 0.45 : 1);
+  G.speed += (want - G.speed) * Math.min(1, dt * (want > G.speed ? 0.9 : 3.2));
+  const move = G.speed * dt;
+  G.dist += move;
+  G.wheelRot += move / 16;
+  G.score += move / 60;
+
+  // stations
+  G.distSinceStation += move;
+  if(G.distSinceStation >= STATION_EVERY){
+    G.distSinceStation -= STATION_EVERY;
+    advanceStation();
+  }
+
+  // spawning
+  G.sinceSpawn += move;
+  if(G.sinceSpawn >= G.nextSpawnGap) spawnObstacle();
+
+  // train physics
+  G.ducking = duckHeld();
+  if(G.ducking && !G.grounded) G.vel = -1900; // slam down fast
+  if(G.jumpBufferT > 0 && (G.grounded || G.time - G.lastGroundT < 0.1)){
+    G.vel = JUMP_V; G.grounded = false; G.jumpBufferT = 0; sfx.jump();
+  }
+  if(!G.grounded || G.elev > 0){
+    G.vel -= GRAV * dt;
+    G.elev += G.vel * dt;
+    if(G.elev <= 0){ G.elev = 0; G.vel = 0; G.grounded = true; }
+  }
+  if(G.grounded) G.lastGroundT = G.time;
+  const targetH = G.ducking ? 64 : 94;
+  G.trainH += (targetH - G.trainH) * Math.min(1, dt * 16);
+
+  // move world
+  for(const o of G.obstacles) o.x -= move;
+  for(const t of G.tokensArr) t.x -= move;
+  G.obstacles = G.obstacles.filter(o => o.x + o.w > -80);
+  G.tokensArr = G.tokensArr.filter(t => t.x > -40 && !t.taken);
+
+  // token pickup
+  const tcx = TRAIN_X + TRAIN_LEN/2, tcy = GROUND - G.elev - G.trainH/2;
+  for(const t of G.tokensArr){
+    if(Math.abs(t.x - tcx) < 86 && Math.abs(t.y - tcy) < 62){
+      t.taken = true; G.tokens += 1; G.score += 25;
+      sfx.token();
+      burst(t.x, t.y, 8, ["#ffd54a","#ffe082","#ffffff"], 170);
+      addFloat(t.x, t.y - 22, "+۲۵", "#ffd54a", 17);
+    }
+  }
+
+  // collisions
+  const hx1 = TRAIN_X + 14, hx2 = TRAIN_X + TRAIN_LEN - 12;
+  const hTop = GROUND - G.elev - G.trainH, hBot = GROUND - G.elev;
+  for(const o of G.obstacles){
+    if(o.type === "barrier"){
+      const oy1 = GROUND - o.h, oy2 = GROUND;
+      if(hx2 > o.x + 6 && hx1 < o.x + o.w - 6 && hBot > oy1 + 8 && hTop < oy2) { crash("barrier"); removeObstacle(o); break; }
+    } else if(o.type === "sign"){
+      const oy2 = GROUND - 80, oy1 = oy2 - o.h;
+      if(hx2 > o.x + 8 && hx1 < o.x + o.w - 8 && hBot > oy1 && hTop < oy2 - 4) { crash("sign"); removeObstacle(o); break; }
+    } else if(o.type === "gap"){
+      const centerX = TRAIN_X + TRAIN_LEN/2;
+      const overGap = centerX > o.x + 8 && centerX < o.x + o.w - 8;
+      if(overGap && G.elev < 10 && G.vel <= 80){ crash("gap"); G.elev = 26; break; }
+    }
+  }
+
+  // wheel sparks
+  if(G.grounded && Math.random() < dt * 22){
+    G.particles.push({x: TRAIN_X + rand(16, TRAIN_LEN-16), y: GROUND - 4, vx: rand(-120,-30), vy: rand(-140,-30), life:0, max:rand(0.2,0.45), color:"#ffc857", r:rand(1.2,2.6)});
+  }
+  updateParticles(dt);
+  for(const f of G.floats){ f.life += dt; f.y -= 42 * dt; }
+  G.floats = G.floats.filter(f => f.life < f.max);
+}
+function removeObstacle(o){ o.x = -9999; }
+function updateParticles(dt){
+  for(const p of G.particles){ p.life += dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 520 * dt; }
+  G.particles = G.particles.filter(p => p.life < p.max);
+}
+
+// ------------------------------------------------------------- drawing
+function drawBackground(){
+  const grad = ctx.createLinearGradient(0,0,0,H);
+  grad.addColorStop(0, "#0a1322"); grad.addColorStop(0.55, "#101b30"); grad.addColorStop(1, "#0a0f1c");
+  ctx.fillStyle = grad; ctx.fillRect(0,0,W,H);
+  // ceiling
+  ctx.fillStyle = "#0d1626"; ctx.fillRect(0,0,W,66);
+  ctx.fillStyle = "rgba(56,189,248,0.16)"; ctx.fillRect(0,66,W,2);
+  // cable lines
+  ctx.strokeStyle = "rgba(120,150,190,0.25)"; ctx.lineWidth = 2;
+  for(const y of [84, 98]){
+    ctx.beginPath();
+    for(let x=0;x<=W;x+=24) ctx.lineTo(x, y + Math.sin((x + G.dist*0.5)/180)*2);
+    ctx.stroke();
+  }
+  // pillars (parallax)
+  const spacing = 220, off = -(G.dist * 0.45 % spacing);
+  for(let x = off - spacing; x < W + spacing; x += spacing){
+    ctx.fillStyle = "#1a2742";
+    ctx.fillRect(x, 66, 44, GROUND - 66);
+    ctx.fillStyle = "rgba(255,255,255,0.06)";
+    ctx.fillRect(x, 66, 5, GROUND - 66);
+    // wall light
+    const lx = x + 66, ly = 118;
+    const flicker = 0.75 + Math.sin(G.time * 3 + x) * 0.08;
+    const lg = ctx.createRadialGradient(lx, ly, 2, lx, ly, 46);
+    lg.addColorStop(0, `rgba(255,230,160,${0.35*flicker})`); lg.addColorStop(1, "rgba(255,230,160,0)");
+    ctx.fillStyle = lg; ctx.beginPath(); ctx.arc(lx, ly, 46, 0, 7); ctx.fill();
+    ctx.fillStyle = "#ffe9b0"; rr(lx-7, ly-3, 14, 6, 3); ctx.fill();
+  }
+}
+function drawTrack(){
+  // ballast
+  const bg = ctx.createLinearGradient(0, GROUND, 0, H);
+  bg.addColorStop(0, "#131c2e"); bg.addColorStop(1, "#05070d");
+  ctx.fillStyle = bg; ctx.fillRect(0, GROUND, W, H - GROUND);
+  // sleepers
+  const spacing = 46, off = -(G.dist % spacing);
+  ctx.fillStyle = "#2a364e";
+  for(let x = off - spacing; x < W + spacing; x += spacing) ctx.fillRect(x, GROUND + 14, 28, 10);
+  // far rail
+  ctx.fillStyle = "#5b6b82"; ctx.fillRect(0, GROUND + 2, W, 5);
+  // near rail
+  ctx.fillStyle = "#c7d2e0"; ctx.fillRect(0, GROUND + 9, W, 5);
+  ctx.fillStyle = "rgba(255,255,255,0.75)"; ctx.fillRect(0, GROUND + 9, W, 2);
+  // third rail cover
+  ctx.fillStyle = "#8a6d1f"; ctx.fillRect(0, GROUND + 26, W, 6);
+}
+function drawGap(o){
+  // pit over the track
+  ctx.fillStyle = "#02040a";
+  ctx.fillRect(o.x, GROUND - 2, o.w, H - GROUND + 2);
+  // broken rail ends
+  ctx.fillStyle = "#c7d2e0";
+  ctx.beginPath();
+  ctx.moveTo(o.x - 4, GROUND + 6); ctx.lineTo(o.x + 18, GROUND + 12); ctx.lineTo(o.x - 4, GROUND + 16); ctx.closePath(); ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(o.x + o.w + 4, GROUND + 6); ctx.lineTo(o.x + o.w - 18, GROUND + 12); ctx.lineTo(o.x + o.w + 4, GROUND + 16); ctx.closePath(); ctx.fill();
+  // gravel piles + warning flags
+  ctx.fillStyle = "#33415c";
+  ctx.beginPath(); ctx.ellipse(o.x + 4, GROUND + 10, 26, 9, 0, 0, 7); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(o.x + o.w - 4, GROUND + 10, 26, 9, 0, 0, 7); ctx.fill();
+  for(const fx of [o.x + 2, o.x + o.w - 2]){
+    ctx.strokeStyle = "#d7dee8"; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(fx, GROUND + 4); ctx.lineTo(fx, GROUND - 52); ctx.stroke();
+    ctx.fillStyle = "#e0001f";
+    ctx.beginPath(); ctx.moveTo(fx, GROUND - 52); ctx.lineTo(fx + (fx === o.x + 2 ? 26 : -26), GROUND - 44); ctx.lineTo(fx, GROUND - 36); ctx.closePath(); ctx.fill();
+  }
+}
+function drawBarrier(o){
+  const y = GROUND - o.h;
+  ctx.fillStyle = "#3a465e";
+  ctx.fillRect(o.x + 4, y + o.h - 14, 8, 14); ctx.fillRect(o.x + o.w - 12, y + o.h - 14, 8, 14);
+  ctx.save();
+  rr(o.x, y, o.w, o.h - 12, 6); ctx.clip();
+  for(let i = -2; i < 6; i++){
+    ctx.fillStyle = i % 2 ? "#f5f7fa" : "#ff7a1a";
+    ctx.save(); ctx.translate(o.x + i * 18, y); ctx.rotate(0.6);
+    ctx.fillRect(-6, -14, 12, o.h + 20); ctx.restore();
+  }
+  ctx.restore();
+  ctx.strokeStyle = "rgba(0,0,0,0.35)"; ctx.lineWidth = 2; rr(o.x, y, o.w, o.h - 12, 6); ctx.stroke();
+  // blinking warning light
+  const on = Math.sin(G.time * 9) > 0;
+  ctx.fillStyle = on ? "#ff4d4d" : "#7a1f1f";
+  ctx.beginPath(); ctx.arc(o.x + o.w/2, y - 6, 6, 0, 7); ctx.fill();
+  if(on){ ctx.fillStyle = "rgba(255,77,77,0.25)"; ctx.beginPath(); ctx.arc(o.x + o.w/2, y - 6, 15, 0, 7); ctx.fill(); }
+}
+function drawSign(o){
+  const bottom = GROUND - 80, y = bottom - o.h;
+  ctx.strokeStyle = "#7d8aa0"; ctx.lineWidth = 4;
+  ctx.beginPath(); ctx.moveTo(o.x + 14, 0); ctx.lineTo(o.x + 14, y); ctx.moveTo(o.x + o.w - 14, 0); ctx.lineTo(o.x + o.w - 14, y); ctx.stroke();
+  ctx.fillStyle = "#101a2e"; rr(o.x, y, o.w, o.h, 8); ctx.fill();
+  ctx.strokeStyle = "#f8e100"; ctx.lineWidth = 3; rr(o.x + 2, y + 2, o.w - 4, o.h - 4, 7); ctx.stroke();
+  ctx.fillStyle = "#f8e100";
+  ctx.font = "bold 20px Tahoma, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  ctx.fillText("⬇", o.x + o.w/2, y + o.h/2 - 6);
+  ctx.font = "bold 13px Tahoma, sans-serif";
+  ctx.fillText("خم شو!", o.x + o.w/2, y + o.h/2 + 14);
+}
+function drawToken(t){
+  const squish = Math.abs(Math.cos(G.time * 4 + t.phase)) * 0.7 + 0.3;
+  ctx.save();
+  ctx.translate(t.x, t.y + Math.sin(G.time * 3 + t.phase) * 3);
+  ctx.scale(squish, 1);
+  const g = ctx.createRadialGradient(-3,-3,2,0,0,12);
+  g.addColorStop(0, "#fff3b0"); g.addColorStop(0.6, "#ffd54a"); g.addColorStop(1, "#d99a16");
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, 11, 0, 7); ctx.fill();
+  ctx.strokeStyle = "#a87408"; ctx.lineWidth = 2; ctx.stroke();
+  ctx.fillStyle = "#7a5200"; ctx.font = "bold 12px Tahoma, sans-serif";
+  ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  ctx.fillText("T", 0, 1);
+  ctx.restore();
+}
+function drawTrain(){
+  const cx = TRAIN_X + TRAIN_LEN/2;
+  const cy = GROUND - G.elev - G.trainH/2;
+  // shadow
+  const shScale = clamp(1 - G.elev/320, 0.35, 1);
+  ctx.fillStyle = `rgba(0,0,0,${0.4 * shScale})`;
+  ctx.beginPath(); ctx.ellipse(cx, GROUND + 16, TRAIN_LEN/2 * shScale, 8 * shScale, 0, 0, 7); ctx.fill();
+
+  ctx.save();
+  ctx.translate(cx, cy);
+  const tilt = G.grounded ? 0 : clamp(-G.vel / 1120, -1, 1) * 0.16;
+  ctx.rotate(tilt);
+  if(G.invincible > 0) ctx.globalAlpha = (Math.sin(G.time * 28) > 0 ? 0.35 : 0.85);
+  const L = TRAIN_LEN, h = G.trainH;
+  const lineColor = METRO_LINES[G.lineIdx].color;
+
+  // headlight beam
+  const beam = ctx.createLinearGradient(L/2, 0, L/2 + 150, 0);
+  beam.addColorStop(0, "rgba(255,240,170,0.35)"); beam.addColorStop(1, "rgba(255,240,170,0)");
+  ctx.fillStyle = beam;
+  ctx.beginPath(); ctx.moveTo(L/2 - 6, -8); ctx.lineTo(L/2 + 150, 16); ctx.lineTo(L/2 + 150, 34); ctx.lineTo(L/2 - 6, 12); ctx.closePath(); ctx.fill();
+
+  // body
+  const bodyG = ctx.createLinearGradient(0, -h/2, 0, h/2);
+  bodyG.addColorStop(0, "#e8eef6"); bodyG.addColorStop(0.45, "#aebdd2"); bodyG.addColorStop(1, "#7e93ad");
+  ctx.fillStyle = bodyG; rr(-L/2, -h/2, L, h, 16); ctx.fill();
+  ctx.strokeStyle = "rgba(10,18,36,0.55)"; ctx.lineWidth = 2; rr(-L/2, -h/2, L, h, 16); ctx.stroke();
+  // roof equipment
+  ctx.fillStyle = "#5f738e"; rr(-L/2 + 18, -h/2 - 7, L - 36, 9, 4); ctx.fill();
+  // line stripe
+  ctx.fillStyle = lineColor; ctx.fillRect(-L/2 + 4, h/2 - 26, L - 8, 13);
+  ctx.fillStyle = "rgba(255,255,255,0.75)"; ctx.font = "bold 10px Tahoma, sans-serif"; ctx.textAlign = "left"; ctx.textBaseline = "middle";
+  ctx.fillText("TEHRAN METRO", -L/2 + 10, h/2 - 19);
+  // windows with passengers
+  const wy = -h/2 + 14, wh = Math.min(26, h - 52);
+  for(let i=0;i<5;i++){
+    const wx = -L/2 + 16 + i * 27;
+    ctx.fillStyle = "#bfe6ff"; rr(wx, wy, 22, wh, 5); ctx.fill();
+    if(i % 2 === 0){
+      ctx.fillStyle = "rgba(30,45,70,0.75)";
+      ctx.beginPath(); ctx.arc(wx + 11, wy + wh - 4, 5, 0, 7); ctx.fill();
+      ctx.fillRect(wx + 6, wy + wh - 1, 10, 6);
+    }
+  }
+  // windshield (front = right)
+  ctx.fillStyle = "#12233d";
+  ctx.beginPath();
+  ctx.moveTo(L/2 - 26, wy); ctx.lineTo(L/2 - 4, wy + 5); ctx.lineTo(L/2 - 4, wy + wh); ctx.lineTo(L/2 - 26, wy + wh);
+  ctx.closePath(); ctx.fill();
+  // doors
+  ctx.strokeStyle = "rgba(10,18,36,0.5)"; ctx.lineWidth = 2;
+  for(const dx of [-38, 30]){
+    rr(dx - 15, wy - 2, 30, h - 34, 5); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(dx, wy - 2); ctx.lineTo(dx, h/2 - 14); ctx.stroke();
+  }
+  // headlights
+  ctx.fillStyle = "#fff3b0";
+  ctx.beginPath(); ctx.arc(L/2 - 8, h/2 - 34, 5, 0, 7); ctx.fill();
+  ctx.beginPath(); ctx.arc(L/2 - 8, h/2 - 20, 5, 0, 7); ctx.fill();
+  // bogies + wheels
+  for(const bx of [-L/2 + 34, L/2 - 34]){
+    ctx.fillStyle = "#232f44"; rr(bx - 24, h/2 - 6, 48, 14, 5); ctx.fill();
+    for(const wx2 of [bx - 13, bx + 13]){
+      ctx.save(); ctx.translate(wx2, h/2 + 9); ctx.rotate(G.wheelRot);
+      ctx.fillStyle = "#141d2e"; ctx.beginPath(); ctx.arc(0, 0, 11, 0, 7); ctx.fill();
+      ctx.strokeStyle = "#9fb3cc"; ctx.lineWidth = 2.5;
+      for(let s=0;s<3;s++){
+        const a = s * Math.PI/3;
+        ctx.beginPath(); ctx.moveTo(Math.cos(a)*-9, Math.sin(a)*-9); ctx.lineTo(Math.cos(a)*9, Math.sin(a)*9); ctx.stroke();
+      }
+      ctx.fillStyle = "#c7d2e0"; ctx.beginPath(); ctx.arc(0, 0, 3.4, 0, 7); ctx.fill();
+      ctx.restore();
+    }
+  }
+  ctx.restore();
+}
+function drawStationSign(){
+  const nxt = nextStation();
+  if(!nxt) return;
+  const remaining = STATION_EVERY - G.distSinceStation;
+  const sx = TRAIN_X + remaining;
+  if(sx < -260 || sx > W + 280) return;
+  const lineColor = METRO_LINES[G.lineIdx].color;
+  const bw = 240, bh = 78, bx = sx - bw/2, by = 104;
+  ctx.strokeStyle = "#7d8aa0"; ctx.lineWidth = 4;
+  ctx.beginPath(); ctx.moveTo(bx + 22, 0); ctx.lineTo(bx + 22, by); ctx.moveTo(bx + bw - 22, 0); ctx.lineTo(bx + bw - 22, by); ctx.stroke();
+  ctx.fillStyle = "#101a2e"; rr(bx, by, bw, bh, 10); ctx.fill();
+  ctx.strokeStyle = lineColor; ctx.lineWidth = 3; rr(bx + 2, by + 2, bw - 4, bh - 4, 9); ctx.stroke();
+  ctx.fillStyle = lineColor; rr(bx + 8, by + 8, bw - 16, 9, 4); ctx.fill();
+  ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  ctx.fillStyle = "#ffffff"; ctx.font = "bold 21px Tahoma, sans-serif";
+  ctx.fillText(nxt.fa, bx + bw/2, by + 36);
+  ctx.fillStyle = "#9fb7d9"; ctx.font = "13px Tahoma, sans-serif";
+  ctx.fillText(nxt.en, bx + bw/2, by + 60);
+}
+function drawHeart(x, y, filled){
+  ctx.save(); ctx.translate(x, y);
+  ctx.fillStyle = filled ? "#ff5b6a" : "rgba(255,255,255,0.16)";
+  ctx.beginPath();
+  ctx.moveTo(0, 8);
+  ctx.bezierCurveTo(-11, -2, -7, -11, 0, -5);
+  ctx.bezierCurveTo(7, -11, 11, -2, 0, 8);
+  ctx.fill(); ctx.restore();
+}
+function drawHUD(){
+  const lineColor = METRO_LINES[G.lineIdx].color;
+  const pill = (x,y,w,label,value,sub="") => {
+    ctx.fillStyle = "rgba(6,12,24,0.78)"; rr(x, y, w, 40, 12); ctx.fill();
+    ctx.strokeStyle = "rgba(125,170,230,0.35)"; ctx.lineWidth = 1.5; rr(x, y, w, 40, 12); ctx.stroke();
+    ctx.textAlign = "right"; ctx.textBaseline = "middle";
+    ctx.fillStyle = "#8fa3bf"; ctx.font = "11px Tahoma, sans-serif";
+    ctx.fillText(label, x + w - 12, y + 13);
+    ctx.fillStyle = "#fff"; ctx.font = "bold 17px Tahoma, sans-serif";
+    ctx.fillText(value, x + w - 12, y + 30);
+    if(sub) ctx.fillText(sub, x + 12, y + 30);
+  };
+  pill(14, 12, 190, "امتیاز", faNum(G.score));
+  // tokens
+  ctx.save(); ctx.translate(38, 74);
+  ctx.fillStyle = "#ffd54a"; ctx.beginPath(); ctx.arc(0,0,11,0,7); ctx.fill();
+  ctx.strokeStyle = "#a87408"; ctx.lineWidth = 2; ctx.stroke();
+  ctx.fillStyle = "#7a5200"; ctx.font = "bold 12px Tahoma, sans-serif"; ctx.textAlign="center"; ctx.textBaseline="middle"; ctx.fillText("T",0,1);
+  ctx.restore();
+  ctx.fillStyle = "#fff"; ctx.font = "bold 17px Tahoma, sans-serif"; ctx.textAlign = "left"; ctx.textBaseline = "middle";
+  ctx.fillText(faNum(G.tokens), 56, 74);
+  // lives
+  for(let i=0;i<3;i++) drawHeart(W - 26 - i*30, 32, i < G.lives);
+  // speed
+  const kmh = Math.round(G.speed * 0.13);
+  ctx.fillStyle = "rgba(6,12,24,0.78)"; rr(W - 128, 48, 114, 30, 10); ctx.fill();
+  ctx.strokeStyle = "rgba(125,170,230,0.35)"; rr(W - 128, 48, 114, 30, 10); ctx.stroke();
+  ctx.fillStyle = "#fff"; ctx.font = "bold 15px Tahoma, sans-serif"; ctx.textAlign = "center";
+  ctx.fillText(`${faNum(kmh)} km/h`, W - 71, 64);
+
+  // station progress (top center)
+  const cur = currentStation(), nxt = nextStation();
+  if(cur && nxt){
+    const bw = 360, bx = W/2 - bw/2, by = 18;
+    ctx.font = "12px Tahoma, sans-serif";
+    ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.fillStyle = "#8fa3bf";
+    ctx.fillText(cur.fa, bx - 8, by + 8);
+    ctx.textAlign = "left";
+    ctx.fillText(nxt.fa, bx + bw + 8, by + 8);
+    ctx.fillStyle = "rgba(255,255,255,0.15)"; rr(bx, by + 4, bw, 8, 4); ctx.fill();
+    const frac = clamp(G.distSinceStation / STATION_EVERY, 0, 1);
+    ctx.fillStyle = lineColor; rr(bx, by + 4, bw * frac, 8, 4); ctx.fill();
+    ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(bx + bw * frac, by + 8, 6, 0, 7); ctx.fill();
+    ctx.strokeStyle = lineColor; ctx.lineWidth = 2; ctx.stroke();
+  }
+  // approaching banner
+  const remaining = STATION_EVERY - G.distSinceStation;
+  if(nxt && remaining < 750 && G.mode === "playing"){
+    const pulse = 0.85 + Math.sin(G.time * 6) * 0.15;
+    ctx.fillStyle = `rgba(6,12,24,${0.82 * pulse})`;
+    const tw = 340; rr(W/2 - tw/2, 44, tw, 36, 18); ctx.fill();
+    ctx.strokeStyle = lineColor; ctx.lineWidth = 2; rr(W/2 - tw/2, 44, tw, 36, 18); ctx.stroke();
+    ctx.fillStyle = "#fff"; ctx.font = "bold 15px Tahoma, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.fillText(`ایستگاه بعدی: ${nxt.fa} · ${nxt.en}`, W/2, 63);
+  }
+  // station-arrival banner
+  if(G.banner){
+    const b = G.banner;
+    const a = b.life < 0.25 ? b.life / 0.25 : b.life > b.max - 0.45 ? Math.max(0, (b.max - b.life) / 0.45) : 1;
+    ctx.save(); ctx.globalAlpha = clamp(a, 0, 1);
+    ctx.fillStyle = "rgba(6,12,24,0.85)"; rr(W/2 - 230, 92, 460, 64, 14); ctx.fill();
+    ctx.strokeStyle = lineColor; ctx.lineWidth = 2.5; rr(W/2 - 230, 92, 460, 64, 14); ctx.stroke();
+    ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.fillStyle = "#8fa3bf"; ctx.font = "13px Tahoma, sans-serif";
+    ctx.fillText(b.label, W/2, 112);
+    ctx.fillStyle = "#fff"; ctx.font = "bold 24px Tahoma, sans-serif";
+    ctx.fillText(`${b.fa}  ·  ${b.en}`, W/2, 138);
+    ctx.restore();
+  }
+  if(muted){
+    ctx.fillStyle = "rgba(255,255,255,0.55)"; ctx.font = "13px Tahoma, sans-serif";
+    ctx.textAlign = "left"; ctx.fillText("🔇", 18, H - 18);
+  }
+}
+function draw(){
+  ctx.save();
+  if(G.shake > 0){
+    const s = G.shake * 26;
+    ctx.translate(rand(-s,s), rand(-s,s));
+  }
+  drawBackground();
+  drawTrack();
+  for(const o of G.obstacles) if(o.type === "gap") drawGap(o);
+  drawStationSign();
+  for(const t of G.tokensArr) drawToken(t);
+  for(const o of G.obstacles){
+    if(o.type === "barrier") drawBarrier(o);
+    else if(o.type === "sign") drawSign(o);
+  }
+  drawTrain();
+  for(const p of G.particles){
+    ctx.globalAlpha = clamp(1 - p.life / p.max, 0, 1);
+    ctx.fillStyle = p.color;
+    ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 7); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+  ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  for(const f of G.floats){
+    ctx.globalAlpha = clamp(1 - f.life / f.max, 0, 1);
+    ctx.fillStyle = f.color; ctx.font = `bold ${f.size}px Tahoma, sans-serif`;
+    ctx.fillText(f.text, f.x, f.y);
+  }
+  ctx.globalAlpha = 1;
+  ctx.restore();
+  if(G.mode === "playing" || G.mode === "paused") drawHUD();
+}
+
+// ------------------------------------------------------------- UI wiring
+function buildLineButtons(){
+  const wrap = document.getElementById("lineList");
+  wrap.innerHTML = METRO_LINES.map((L, i) => {
+    const first = L.stations[0], last = L.stations[L.stations.length - 1];
+    return `<button class="lineBtn ${i === G.lineIdx ? "selected" : ""}" data-i="${i}" style="border-inline-start-color:${L.color}">
+      <b>${L.nameFa} · ${LINE_NAMES_EN[L.id]}</b>
+      <span>${first.fa} تا ${last.fa} · ${faNum(L.stations.length)} ایستگاه</span>
+    </button>`;
+  }).join("");
+  wrap.querySelectorAll(".lineBtn").forEach(b => b.addEventListener("click", () => {
+    G.lineIdx = +b.dataset.i;
+    ensureAudio(); tone(880, 0.08, "sine", 0.08);
+    buildLineButtons();
+  }));
+  const bestTxt = G.best > 0 ? `🏆 بهترین رکورد تو: ${faNum(G.best)} امتیاز · ${faNum(G.bestStations)} ایستگاه` : "هنوز رکوردی ثبت نشده — اولین حرکت رو بزن!";
+  document.getElementById("bestLine").textContent = bestTxt;
+}
+document.getElementById("startBtn").addEventListener("click", startGame);
+document.getElementById("resumeBtn").addEventListener("click", togglePause);
+document.getElementById("restartBtn1").addEventListener("click", startGame);
+document.getElementById("restartBtn2").addEventListener("click", startGame);
+document.getElementById("menuBtn1").addEventListener("click", toMenu);
+document.getElementById("menuBtn2").addEventListener("click", toMenu);
+function toast(msg){
+  const b = G.banner;
+  G.banner = {fa: msg, en: "", label: "", life: 0, max: 1.6};
+  setTimeout(()=>{ if(G.banner && G.banner.fa === msg) G.banner = b; }, 1600);
+}
+canvas.addEventListener("pointerdown", () => ensureAudio());
+
+// menu idle scene uses line 1 by default for the backdrop train color
+G.seq = METRO_LINES[G.lineIdx].stations;
+G.pos = 0;
+buildLineButtons();
+
+// ------------------------------------------------------------- main loop
+let lastTs = 0;
+function frame(ts){
+  const dt = Math.min(0.033, (ts - lastTs) / 1000 || 0.016);
+  lastTs = ts;
+  update(dt);
+  draw();
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
